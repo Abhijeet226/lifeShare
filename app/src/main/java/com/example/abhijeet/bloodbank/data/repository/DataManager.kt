@@ -177,6 +177,12 @@ class DataManager private constructor(context: Context) {
         dataStore.clearSession()
     }
 
+    fun seenSosIdsFlowForUser(userId: String?): Flow<Set<String>> = dataStore.seenSosIdsFlowForUser(userId)
+
+    suspend fun markEmergenciesAsSeen(userId: String?, requestIds: Collection<String>) {
+        dataStore.markEmergenciesAsSeen(userId, requestIds)
+    }
+
     suspend fun saveCachedBloodBanks(json: String) = dataStore.saveCachedBloodBanks(json)
     suspend fun getCachedBloodBanks(): String? = dataStore.getCachedBloodBanks()
     suspend fun saveCachedEmergencies(json: String) = dataStore.saveCachedEmergencies(json)

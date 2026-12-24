@@ -198,6 +198,30 @@ class LifeShareDataStore(private val context: Context) {
         }
     }
 
+    private fun seenSosKeyForUser(userId: String?): Preferences.Key<Set<String>> {
+        val safeId = userId?.trim()?.takeIf { it.isNotBlank() } ?: "guest"
+        return stringSetPreferencesKey("seen_sos_ids_$safeId")
+    }
+
+    fun seenSosIdsFlowForUser(userId: String?): Flow<Set<String>> {
+        val key = seenSosKeyForUser(userId)
+        return context.dataStore.data
+            .catch { exception ->
+                if (exception is IOException) emit(emptyPreferences()) else throw exception
+            }
+            .map { preferences -> preferences[key] ?: emptySet() }
+    }
+
+    suspend fun markEmergenciesAsSeen(userId: String?, requestIds: Collection<String>) {
+        val cleanIds = requestIds.filter { it.isNotBlank() }
+        if (cleanIds.isEmpty()) return
+        val key = seenSosKeyForUser(userId)
+        context.dataStore.edit { preferences ->
+            val currentSet = preferences[key] ?: emptySet()
+            preferences[key] = currentSet + cleanIds
+        }
+    }
+
     suspend fun markEmergencyAsSeen(requestId: String) {
         if (requestId.isBlank()) return
         context.dataStore.edit { preferences ->

@@ -49,6 +49,8 @@ fun EmergencyScreen(
             when (val res = apiRepo.getEmergencies()) {
                 is NetworkResult.Success -> {
                     emergencies = res.data
+                    val userKey = currentUser?.id?.takeIf { it.isNotBlank() } ?: currentUser?.email
+                    dataManager.markEmergenciesAsSeen(userKey, res.data.map { it.id })
                     com.example.abhijeet.bloodbank.NotificationHelper.checkAndNotifyNewEmergencies(context, res.data, currentUser)
                 }
                 else -> {}

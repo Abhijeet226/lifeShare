@@ -35,7 +35,8 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminDashboardScreen(
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    showBackButton: Boolean = true
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -113,12 +114,16 @@ fun AdminDashboardScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = onNavigateBack, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            if (showBackButton) {
+                                IconButton(onClick = onNavigateBack, modifier = Modifier.size(48.dp)) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                }
+                                Spacer(modifier = Modifier.width(4.dp))
+                            } else {
+                                Spacer(modifier = Modifier.width(12.dp))
                             }
-                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Enterprise Admin Console",
+                                text = "Admin Console",
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onBackground
@@ -213,6 +218,65 @@ fun AdminDashboardScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
+                        item {
+                            val unverifiedHospitals = hospitals.count { !it.verified }
+                            if (stats.activeEmergencies > 0 || unverifiedHospitals > 0) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (stats.activeEmergencies > 0) {
+                                        Surface(
+                                            modifier = Modifier.weight(1f).clickable { selectedTabIndex = 1 },
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = heroBlushContainerColor(),
+                                            border = androidx.compose.foundation.BorderStroke(0.5.dp, heroBlushBorderColor())
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(Icons.Default.Emergency, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(18.dp))
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = "${stats.activeEmergencies} Active SOS",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = BrandCrimson,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (unverifiedHospitals > 0) {
+                                        Surface(
+                                            modifier = Modifier.weight(1f).clickable { selectedTabIndex = 3 },
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                            border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(Icons.Default.LocalHospital, contentDescription = null, tint = StatusBusy, modifier = Modifier.size(18.dp))
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = "$unverifiedHospitals Unverified",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = StatusBusy,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         item {
                             Text("Realtime System Metrics", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }

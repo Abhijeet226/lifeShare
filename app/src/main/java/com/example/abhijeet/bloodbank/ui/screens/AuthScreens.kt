@@ -211,12 +211,14 @@ fun LoginScreen(
         )
     )
 
-    Scaffold { padding ->
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background
+    ) { padding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .background(bgGradient)
+                .padding(padding)
         ) {
             Column(
                 modifier = Modifier
@@ -535,6 +537,7 @@ fun SignUpScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.background,
@@ -1038,6 +1041,7 @@ fun ForgotPasswordScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.background,

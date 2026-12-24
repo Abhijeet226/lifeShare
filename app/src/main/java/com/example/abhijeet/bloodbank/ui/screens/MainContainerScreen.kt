@@ -43,16 +43,42 @@ fun MainContainerScreen(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val dataManager = remember { com.example.abhijeet.bloodbank.data.repository.DataManager.getInstance(context) }
+    val currentUser by dataManager.currentUserFlow.collectAsState(initial = dataManager.getCurrentUser())
+    val isAdmin = currentUser?.isAdmin == true
+    val isCoordinator = !isAdmin && currentUser?.isCoordinator == true
+
     var selectedTab by rememberSaveable { mutableStateOf(BottomNavTab.Home) }
     val saveableStateHolder = rememberSaveableStateHolder()
     var isBottomBarVisible by remember { mutableStateOf(true) }
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
-    var activeSosCount by remember { mutableIntStateOf(com.example.abhijeet.bloodbank.data.repository.ApiRepository.cachedPlatformStats?.activeEmergencies ?: 0) }
+    val userKey = currentUser?.id?.takeIf { it.isNotBlank() } ?: currentUser?.email
+    val seenSosIds by remember(userKey) { dataManager.seenSosIdsFlowForUser(userKey) }.collectAsState(initial = emptySet())
+    var optimisticSeenIds by remember(userKey) { mutableStateOf(emptySet<String>()) }
+    var knownSosIds by remember {
+        mutableStateOf(
+            com.example.abhijeet.bloodbank.data.repository.ApiRepository.cachedEmergencies
+                ?.map { it.id }?.filter { it.isNotBlank() }?.distinct() ?: emptyList()
+        )
+    }
+    val allSeenIds = remember(seenSosIds, optimisticSeenIds) { seenSosIds + optimisticSeenIds }
+    val unseenSosCount = remember(knownSosIds, allSeenIds) {
+        knownSosIds.count { it !in allSeenIds }
+    }
 
-    LaunchedEffect(Unit) {
-        when (val res = com.example.abhijeet.bloodbank.data.repository.ApiRepository.getInstance().getPlatformStats()) {
-            is com.example.abhijeet.bloodbank.data.model.NetworkResult.Success -> activeSosCount = res.data.activeEmergencies
+    LaunchedEffect(userKey) {
+        when (val res = com.example.abhijeet.bloodbank.data.repository.ApiRepository.getInstance().getEmergencies()) {
+            is com.example.abhijeet.bloodbank.data.model.NetworkResult.Success -> {
+                knownSosIds = res.data.map { it.id }.filter { it.isNotBlank() }.distinct()
+            }
             else -> {}
+        }
+    }
+
+    LaunchedEffect(selectedTab, knownSosIds, userKey) {
+        if (selectedTab == BottomNavTab.Emergency && knownSosIds.isNotEmpty()) {
+            optimisticSeenIds = optimisticSeenIds + knownSosIds
+            dataManager.markEmergenciesAsSeen(userKey, knownSosIds)
         }
     }
 
@@ -100,39 +126,52 @@ fun MainContainerScreen(
                 ) {
                     BottomNavTab.ALL.forEach { tab ->
                         val isSelected = selectedTab == tab
+                        val tabLabel = when {
+                            tab == BottomNavTab.Home && isAdmin -> "Console"
+                            tab == BottomNavTab.Home && isCoordinator -> "Desk"
+                            else -> tab.title
+                        }
+                        val tabIcon = when {
+                            tab == BottomNavTab.Home && isAdmin -> if (isSelected) Icons.Filled.AdminPanelSettings else Icons.Outlined.AdminPanelSettings
+                            tab == BottomNavTab.Home && isCoordinator -> if (isSelected) Icons.Filled.VerifiedUser else Icons.Outlined.VerifiedUser
+                            else -> getTabIcon(tab, isSelected)
+                        }
                         NavigationBarItem(
                             selected = isSelected,
                             onClick = {
+                                if (tab == BottomNavTab.Emergency && knownSosIds.isNotEmpty()) {
+                                    optimisticSeenIds = optimisticSeenIds + knownSosIds
+                                }
                                 if (selectedTab != tab) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     selectedTab = tab
                                 }
                             },
                             icon = {
-                                if (tab == BottomNavTab.Emergency && activeSosCount > 0) {
+                                if (tab == BottomNavTab.Emergency && unseenSosCount > 0) {
                                     BadgedBox(
                                         badge = {
                                             Badge(
                                                 containerColor = BrandCrimson,
                                                 contentColor = androidx.compose.ui.graphics.Color.White
                                             ) {
-                                                Text(if (activeSosCount > 99) "99+" else "$activeSosCount")
+                                                Text(if (unseenSosCount > 99) "99+" else "$unseenSosCount")
                                             }
                                         }
                                     ) {
                                         Icon(
-                                            imageVector = getTabIcon(tab, isSelected),
-                                            contentDescription = tab.title
+                                            imageVector = tabIcon,
+                                            contentDescription = tabLabel
                                         )
                                     }
                                 } else {
                                     Icon(
-                                        imageVector = getTabIcon(tab, isSelected),
-                                        contentDescription = tab.title
+                                        imageVector = tabIcon,
+                                        contentDescription = tabLabel
                                     )
                                 }
                             },
-                            label = { Text(tab.title) },
+                            label = { Text(tabLabel) },
                             alwaysShowLabel = true,
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
@@ -155,15 +194,26 @@ fun MainContainerScreen(
         ) {
             saveableStateHolder.SaveableStateProvider(selectedTab.name) {
                 when (selectedTab) {
-                    BottomNavTab.Home -> HomeScreen(
-                        onNavigateToEmergencyDetail = onNavigateToEmergencyDetail,
-                        onNavigateToSOSBroadcast = onNavigateToCreateEmergency,
-                        onNavigateToSearch = { selectedTab = BottomNavTab.Search },
-                        onNavigateToNotifications = onNavigateToNotifications,
-                        onNavigateToHistory = onNavigateToHistory,
-                        onNavigateToCoordinator = onNavigateToCoordinator,
-                        onNavigateToAdmin = onNavigateToAdmin
-                    )
+                    BottomNavTab.Home -> when {
+                        isAdmin -> AdminDashboardScreen(
+                            onNavigateBack = { selectedTab = BottomNavTab.Profile },
+                            showBackButton = false
+                        )
+                        isCoordinator -> CoordinatorVerificationScreen(
+                            onNavigateBack = { selectedTab = BottomNavTab.Profile },
+                            showBackButton = false,
+                            onBroadcastSos = onNavigateToCreateEmergency
+                        )
+                        else -> HomeScreen(
+                            onNavigateToEmergencyDetail = onNavigateToEmergencyDetail,
+                            onNavigateToSOSBroadcast = onNavigateToCreateEmergency,
+                            onNavigateToSearch = { selectedTab = BottomNavTab.Search },
+                            onNavigateToNotifications = onNavigateToNotifications,
+                            onNavigateToHistory = onNavigateToHistory,
+                            onNavigateToCoordinator = onNavigateToCoordinator,
+                            onNavigateToAdmin = onNavigateToAdmin
+                        )
+                    }
                     BottomNavTab.Emergency -> EmergencyScreen(
                         onNavigateToEmergencyDetail = onNavigateToEmergencyDetail,
                         onNavigateToCreateEmergency = onNavigateToCreateEmergency
