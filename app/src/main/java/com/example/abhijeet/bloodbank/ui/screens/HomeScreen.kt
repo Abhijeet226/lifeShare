@@ -54,9 +54,9 @@ fun HomeScreen(
     val apiRepo = remember { ApiRepository.getInstance() }
 
     var currentUser by remember { mutableStateOf(dataManager.getCurrentUser()) }
-    var emergencies by remember { mutableStateOf<List<EmergencyRequest>>(emptyList()) }
-    var camps by remember { mutableStateOf<List<CampModel>>(emptyList()) }
-    var leaderboard by remember { mutableStateOf<List<LeaderboardDonor>>(emptyList()) }
+    var emergencies by remember { mutableStateOf<List<EmergencyRequest>>(ApiRepository.cachedEmergencies.orEmpty()) }
+    var camps by remember { mutableStateOf<List<CampModel>>(ApiRepository.cachedCamps.orEmpty()) }
+    var leaderboard by remember { mutableStateOf<List<LeaderboardDonor>>(ApiRepository.cachedLeaderboard.orEmpty()) }
     var platformStats by remember { mutableStateOf<PlatformStats?>(ApiRepository.cachedPlatformStats) }
     var showLeaderboardDialog by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
@@ -64,8 +64,8 @@ fun HomeScreen(
     // Selected Transfusion Compatibility Matrix Blood Group
     var selectedCompatGroup by remember { mutableStateOf(currentUser?.bloodGroup?.ifBlank { "O-" } ?: "O-") }
 
-    fun refreshData() {
-        isRefreshing = true
+    fun refreshData(showSpinner: Boolean = true) {
+        if (showSpinner) isRefreshing = true
         coroutineScope.launch {
             when (val res = apiRepo.getEmergencies()) {
                 is NetworkResult.Success -> {
@@ -83,6 +83,7 @@ fun HomeScreen(
             when (val leadRes = apiRepo.getLeaderboard()) {
                 is NetworkResult.Success -> {
                     leaderboard = leadRes.data
+                    ApiRepository.cachedLeaderboard = leadRes.data
                 }
                 else -> {}
             }
@@ -123,7 +124,11 @@ fun HomeScreen(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(rememberTopAppBarState())
 
     LaunchedEffect(Unit) {
-        refreshData()
+        if (emergencies.isEmpty() || camps.isEmpty() || platformStats == null) {
+            refreshData(showSpinner = emergencies.isEmpty())
+        } else {
+            refreshData(showSpinner = false)
+        }
     }
 
     Scaffold(

@@ -262,8 +262,10 @@ fun AdminDashboardScreen(
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(18.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = heroBlushContainerColor()),
+                                border = androidx.compose.foundation.BorderStroke(0.5.dp, heroBlushBorderColor()),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                             ) {
                                 Column(modifier = Modifier.padding(18.dp)) {
                                     Text("Emergency Fulfillment Health", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
@@ -296,10 +298,15 @@ fun AdminDashboardScreen(
                             .fillMaxSize()
                             .padding(padding)
                             .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         item {
-                            Text("Statewide Live SOS Broadcasts (${emergencies.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                "Statewide Live SOS Broadcasts (${emergencies.size})",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
                         }
 
                         if (emergencies.isEmpty()) {
@@ -309,7 +316,7 @@ fun AdminDashboardScreen(
                                 }
                             }
                         } else {
-                            itemsIndexed(emergencies, key = { index, em -> if (em.id.isNotBlank()) "${em.id}_$index" else "em_$index" }) { _, em ->
+                            itemsIndexed(emergencies, key = { index, em -> if (em.id.isNotBlank()) "${em.id}_$index" else "em_$index" }) { index, em ->
                                 val statusUpper = em.status.uppercase()
                                 val statusColor = when (statusUpper) {
                                     "FULFILLED", "COMPLETED" -> StatusAvailable
@@ -317,11 +324,11 @@ fun AdminDashboardScreen(
                                     "CANCELLED" -> MaterialTheme.colorScheme.error
                                     else -> BrandCrimson
                                 }
-                                Card(
+                                Surface(
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                                    shape = segmentedListShape(index, emergencies.size),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    shadowElevation = 0.dp
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         Row(
@@ -474,16 +481,16 @@ fun AdminDashboardScreen(
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            itemsIndexed(users, key = { index, u -> if (u.id.isNotBlank()) "${u.id}_$index" else "au_$index" }) { _, user ->
-                                Card(
+                            itemsIndexed(users, key = { index, u -> if (u.id.isNotBlank()) "${u.id}_$index" else "au_$index" }) { index, user ->
+                                Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { selectedUserForAction = user },
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                                    shape = segmentedListShape(index, users.size),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    shadowElevation = 0.dp
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(12.dp),
@@ -592,18 +599,23 @@ fun AdminDashboardScreen(
                             .fillMaxSize()
                             .padding(padding)
                             .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         item {
-                            Text("Registered Hospital Facilities (${hospitals.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                "Registered Hospital Facilities (${hospitals.size})",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
                         }
 
-                        itemsIndexed(hospitals, key = { index, h -> if (h.id.isNotBlank()) "${h.id}_$index" else "h_$index" }) { _, h ->
-                            Card(
+                        itemsIndexed(hospitals, key = { index, h -> if (h.id.isNotBlank()) "${h.id}_$index" else "h_$index" }) { index, h ->
+                            Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                                shape = segmentedListShape(index, hospitals.size),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                shadowElevation = 0.dp
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     Row(
@@ -681,12 +693,12 @@ fun AdminDashboardScreen(
                                 }
                             }
                         } else {
-                            itemsIndexed(auditLogs, key = { index, log -> if (log.id.isNotBlank()) "${log.id}_$index" else "log_$index" }) { _, log ->
-                                Card(
+                            itemsIndexed(auditLogs, key = { index, log -> if (log.id.isNotBlank()) "${log.id}_$index" else "log_$index" }) { index, log ->
+                                Surface(
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                                    shape = segmentedListShape(index, auditLogs.size),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    shadowElevation = 0.dp
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         Row(
@@ -810,9 +822,9 @@ fun AdminKpiCard(
 ) {
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -851,6 +863,8 @@ fun AddHospitalDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(24.dp),
         title = { Text("Add Verified Hospital Center", fontWeight = FontWeight.Bold) },
         text = {
             Column(
@@ -960,6 +974,8 @@ fun ManageUserDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(24.dp),
         title = { Text("Manage User: ${user.name}", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1080,6 +1096,8 @@ fun AddCampDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(24.dp),
         title = { Text("Schedule Blood Donation Camp", fontWeight = FontWeight.Bold) },
         text = {
             Column(

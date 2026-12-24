@@ -76,7 +76,7 @@ fun ProfileScreen(
     var showQrZoomDialog by remember { mutableStateOf(false) }
     var showHallOfFameSheet by remember { mutableStateOf(false) }
     var showBloodBanksDialog by remember { mutableStateOf(false) }
-    var leaderboard by remember { mutableStateOf<List<LeaderboardDonor>>(emptyList()) }
+    var leaderboard by remember { mutableStateOf<List<LeaderboardDonor>>(ApiRepository.cachedLeaderboard.orEmpty()) }
     var isRefreshing by remember { mutableStateOf(false) }
 
     // Calculate 90-day cooldown
@@ -104,8 +104,8 @@ fun ProfileScreen(
         }
     }
 
-    fun refreshProfile() {
-        isRefreshing = true
+    fun refreshProfile(showSpinner: Boolean = true) {
+        if (showSpinner) isRefreshing = true
         coroutineScope.launch {
             when (val res = apiRepo.getProfile()) {
                 is NetworkResult.Success -> {
@@ -116,16 +116,19 @@ fun ProfileScreen(
                 else -> {}
             }
             when (val leadRes = apiRepo.getLeaderboard()) {
-                is NetworkResult.Success -> leaderboard = leadRes.data
+                is NetworkResult.Success -> {
+                    leaderboard = leadRes.data
+                    ApiRepository.cachedLeaderboard = leadRes.data
+                }
                 else -> {}
             }
             isRefreshing = false
         }
     }
 
-    // Refresh profile and leaderboard from server
+    // Refresh profile and leaderboard from server (silent when cached)
     LaunchedEffect(Unit) {
-        refreshProfile()
+        refreshProfile(showSpinner = false)
     }
 
     LaunchedEffect(user?.id) {
@@ -246,7 +249,7 @@ fun ProfileScreen(
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = BrandCrimson,
-                            shadowElevation = 3.dp
+                            shadowElevation = 0.dp
                         ) {
                             Text(
                                 text = user?.bloodGroup ?: "O+",
@@ -286,7 +289,7 @@ fun ProfileScreen(
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = Color.White,
-                                shadowElevation = 2.dp,
+                                shadowElevation = 0.dp,
                                 modifier = Modifier.clickable { showQrZoomDialog = true }
                             ) {
                                 Column(

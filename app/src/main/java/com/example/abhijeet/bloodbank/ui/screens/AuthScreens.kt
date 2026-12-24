@@ -230,7 +230,7 @@ fun LoginScreen(
                     modifier = Modifier.size(86.dp),
                     shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 8.dp,
+                    shadowElevation = 0.dp,
                     border = BorderStroke(1.5.dp, BrandCrimson.copy(alpha = 0.25f))
                 ) {
                     Image(
@@ -322,7 +322,7 @@ fun LoginScreen(
                         .height(54.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                     enabled = !isLoading
                 ) {
                     if (isLoading) {
@@ -842,7 +842,7 @@ fun SignUpScreen(
                     .height(54.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                 enabled = !isLoading
             ) {
                 if (isLoading) {

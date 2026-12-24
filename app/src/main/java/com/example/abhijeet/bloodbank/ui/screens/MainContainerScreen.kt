@@ -11,6 +11,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -43,11 +44,12 @@ fun MainContainerScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     var selectedTab by rememberSaveable { mutableStateOf(BottomNavTab.Home) }
+    val saveableStateHolder = rememberSaveableStateHolder()
     var isBottomBarVisible by remember { mutableStateOf(true) }
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
     var activeSosCount by remember { mutableIntStateOf(com.example.abhijeet.bloodbank.data.repository.ApiRepository.cachedPlatformStats?.activeEmergencies ?: 0) }
 
-    LaunchedEffect(selectedTab) {
+    LaunchedEffect(Unit) {
         when (val res = com.example.abhijeet.bloodbank.data.repository.ApiRepository.getInstance().getPlatformStats()) {
             is com.example.abhijeet.bloodbank.data.model.NetworkResult.Success -> activeSosCount = res.data.activeEmergencies
             else -> {}
@@ -151,32 +153,34 @@ fun MainContainerScreen(
                 .fillMaxSize()
                 .padding(bottom = if (isBottomBarVisible) padding.calculateBottomPadding() else 0.dp)
         ) {
-            when (selectedTab) {
-                BottomNavTab.Home -> HomeScreen(
-                    onNavigateToEmergencyDetail = onNavigateToEmergencyDetail,
-                    onNavigateToSOSBroadcast = onNavigateToCreateEmergency,
-                    onNavigateToSearch = { selectedTab = BottomNavTab.Search },
-                    onNavigateToNotifications = onNavigateToNotifications,
-                    onNavigateToHistory = onNavigateToHistory,
-                    onNavigateToCoordinator = onNavigateToCoordinator,
-                    onNavigateToAdmin = onNavigateToAdmin
-                )
-                BottomNavTab.Emergency -> EmergencyScreen(
-                    onNavigateToEmergencyDetail = onNavigateToEmergencyDetail,
-                    onNavigateToCreateEmergency = onNavigateToCreateEmergency
-                )
-                BottomNavTab.Search -> SearchScreen()
-                BottomNavTab.Profile -> ProfileScreen(
-                    onNavigateToUpdateProfile = onNavigateToUpdateProfile,
-                    onNavigateToUpdatePassword = onNavigateToUpdatePassword,
-                    onNavigateToHistory = onNavigateToHistory,
-                    onNavigateToSettings = onNavigateToSettings,
-                    onNavigateToFeedback = onNavigateToFeedback,
-                    onNavigateToAbout = onNavigateToAbout,
-                    onNavigateToAdmin = onNavigateToAdmin,
-                    onNavigateToCoordinator = onNavigateToCoordinator,
-                    onLogout = onLogout
-                )
+            saveableStateHolder.SaveableStateProvider(selectedTab.name) {
+                when (selectedTab) {
+                    BottomNavTab.Home -> HomeScreen(
+                        onNavigateToEmergencyDetail = onNavigateToEmergencyDetail,
+                        onNavigateToSOSBroadcast = onNavigateToCreateEmergency,
+                        onNavigateToSearch = { selectedTab = BottomNavTab.Search },
+                        onNavigateToNotifications = onNavigateToNotifications,
+                        onNavigateToHistory = onNavigateToHistory,
+                        onNavigateToCoordinator = onNavigateToCoordinator,
+                        onNavigateToAdmin = onNavigateToAdmin
+                    )
+                    BottomNavTab.Emergency -> EmergencyScreen(
+                        onNavigateToEmergencyDetail = onNavigateToEmergencyDetail,
+                        onNavigateToCreateEmergency = onNavigateToCreateEmergency
+                    )
+                    BottomNavTab.Search -> SearchScreen()
+                    BottomNavTab.Profile -> ProfileScreen(
+                        onNavigateToUpdateProfile = onNavigateToUpdateProfile,
+                        onNavigateToUpdatePassword = onNavigateToUpdatePassword,
+                        onNavigateToHistory = onNavigateToHistory,
+                        onNavigateToSettings = onNavigateToSettings,
+                        onNavigateToFeedback = onNavigateToFeedback,
+                        onNavigateToAbout = onNavigateToAbout,
+                        onNavigateToAdmin = onNavigateToAdmin,
+                        onNavigateToCoordinator = onNavigateToCoordinator,
+                        onLogout = onLogout
+                    )
+                }
             }
         }
     }

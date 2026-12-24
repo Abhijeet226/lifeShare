@@ -559,7 +559,8 @@ fun EmergencyDetailScreen(
                                         Surface(
                                             shape = RoundedCornerShape(16.dp),
                                             color = Color.White,
-                                            shadowElevation = 4.dp,
+                                            shadowElevation = 0.dp,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                                             modifier = Modifier.padding(bottom = 12.dp)
                                         ) {
                                             Image(
@@ -576,7 +577,7 @@ fun EmergencyDetailScreen(
                                     Surface(
                                         shape = RoundedCornerShape(14.dp),
                                         color = MaterialTheme.colorScheme.surface,
-                                        shadowElevation = 3.dp
+                                        shadowElevation = 0.dp
                                     ) {
                                         Text(
                                             text = journey!!.handshakeCode!!,

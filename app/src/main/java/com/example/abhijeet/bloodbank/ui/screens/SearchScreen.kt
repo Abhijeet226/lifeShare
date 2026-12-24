@@ -48,11 +48,11 @@ fun SearchScreen() {
     var selectedGroup by remember { mutableStateOf("All") }
     var selectedRadiusKm by remember { mutableStateOf<Int?>(25) } // null = Any, 5, 10, 25, 50
     var cityQuery by remember { mutableStateOf("") }
-    var donors by remember { mutableStateOf<List<UserProfile>>(emptyList()) }
+    var donors by remember { mutableStateOf<List<UserProfile>>(ApiRepository.cachedDonors.orEmpty()) }
     var isDonorsLoading by remember { mutableStateOf(false) }
 
     fun performDonorSearch() {
-        isDonorsLoading = true
+        if (donors.isEmpty()) isDonorsLoading = true
         coroutineScope.launch {
             val bgParam = if (selectedGroup == "All") null else selectedGroup
             val cityParam = if (cityQuery.isBlank()) null else cityQuery.trim()
@@ -64,6 +64,7 @@ fun SearchScreen() {
                     when (val res = apiRepo.getNearbyDonors(coords.first, coords.second, selectedRadiusKm!! * 1000, bgParam)) {
                         is NetworkResult.Success -> {
                             donors = res.data
+                            ApiRepository.cachedDonors = res.data
                             isDonorsLoading = false
                             return@launch
                         }
@@ -76,6 +77,7 @@ fun SearchScreen() {
             when (val res = apiRepo.searchDonors(bgParam, cityParam)) {
                 is NetworkResult.Success -> {
                     donors = res.data
+                    ApiRepository.cachedDonors = res.data
                     isDonorsLoading = false
                 }
                 else -> {

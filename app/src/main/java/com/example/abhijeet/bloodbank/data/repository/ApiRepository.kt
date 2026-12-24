@@ -41,6 +41,8 @@ class ApiRepository private constructor() {
         var cachedCamps: List<CampModel>? = null
         var cachedCities: List<CityModel>? = null
         var cachedPlatformStats: PlatformStats? = null
+        var cachedLeaderboard: List<LeaderboardDonor>? = null
+        var cachedDonors: List<UserProfile>? = null
     }
 
     var baseUrl: String = DEFAULT_BASE_URL

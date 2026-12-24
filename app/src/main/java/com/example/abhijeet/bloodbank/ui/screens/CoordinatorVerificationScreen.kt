@@ -214,15 +214,15 @@ fun CoordinatorVerificationScreen(
                     .fillMaxSize()
                     .padding(horizontal = 16.dp)
             ) {
-                // Top Hospital Desk Metrics & Search Strip
+                // Top Hospital Desk Metrics & Search Strip (Blush-pink Hero)
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 8.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = heroBlushContainerColor()),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, heroBlushBorderColor())
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
@@ -269,7 +269,13 @@ fun CoordinatorVerificationScreen(
                                 }
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(24.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                focusedBorderColor = BrandCrimson,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                            ),
                             modifier = Modifier.fillMaxWidth().height(50.dp)
                         )
                     }
@@ -384,14 +390,14 @@ fun CoordinatorVerificationScreen(
                         itemsIndexed(filteredList, key = { index, it ->
                             val id = it.safeDonorId.ifBlank { it.safeResponseId }
                             if (id.isNotBlank()) "${id}_$index" else "p_$index"
-                        }) { _, item ->
-                    Card(
+                        }) { index, item ->
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { selectedItemForVerification = item },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        shape = segmentedListShape(index, filteredList.size),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shadowElevation = 0.dp
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Row(
@@ -561,6 +567,8 @@ fun VerificationActionDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(24.dp),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = StatusAvailable)
@@ -734,6 +742,8 @@ fun OnboardWalkInDonorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(24.dp),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.PersonAdd, contentDescription = null, tint = BrandCrimson)

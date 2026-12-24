@@ -374,7 +374,7 @@ fun EmergencyChatScreen(
                         .clickable { onNavigateToTracking(emergencyId) },
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
-                    shadowElevation = 2.dp
+                    shadowElevation = 0.dp
                 ) {
                     Row(
                         modifier = Modifier.padding(12.dp),
@@ -434,7 +434,7 @@ fun EmergencyChatScreen(
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -640,7 +640,7 @@ fun ChatBubble(
                     bottomEnd = if (isMine) 4.dp else 16.dp
                 ),
                 color = if (isMine) BrandCrimson else MaterialTheme.colorScheme.secondaryContainer,
-                shadowElevation = 1.dp
+                shadowElevation = 0.dp
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -740,7 +740,7 @@ fun ChatBubble(
                     bottomEnd = if (isMine) 4.dp else 16.dp
                 ),
                 color = if (isMine) BrandCrimson else MaterialTheme.colorScheme.surfaceVariant,
-                shadowElevation = 1.dp
+                shadowElevation = 0.dp
             ) {
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Text(

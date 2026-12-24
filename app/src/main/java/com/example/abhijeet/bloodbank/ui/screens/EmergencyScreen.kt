@@ -39,12 +39,12 @@ fun EmergencyScreen(
     val dataManager = remember { com.example.abhijeet.bloodbank.data.repository.DataManager.getInstance(context) }
     val currentUser = remember { dataManager.getCurrentUser() }
 
-    var emergencies by remember { mutableStateOf<List<EmergencyRequest>>(emptyList()) }
+    var emergencies by remember { mutableStateOf<List<EmergencyRequest>>(ApiRepository.cachedEmergencies.orEmpty()) }
     var isRefreshing by remember { mutableStateOf(false) }
-    var isLoadingInitial by remember { mutableStateOf(true) }
+    var isLoadingInitial by remember { mutableStateOf(ApiRepository.cachedEmergencies.isNullOrEmpty()) }
 
-    fun refreshEmergencies() {
-        isRefreshing = true
+    fun refreshEmergencies(showSpinner: Boolean = true) {
+        if (showSpinner) isRefreshing = true
         coroutineScope.launch {
             when (val res = apiRepo.getEmergencies()) {
                 is NetworkResult.Success -> {
@@ -61,7 +61,7 @@ fun EmergencyScreen(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(rememberTopAppBarState())
 
     LaunchedEffect(Unit) {
-        refreshEmergencies()
+        refreshEmergencies(showSpinner = emergencies.isEmpty())
     }
 
     Scaffold(
