@@ -699,9 +699,26 @@ fun AdminDashboardScreen(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f, fill = false)
                                         )
-                                        if (h.verified) {
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Icon(Icons.Default.Verified, contentDescription = "Verified", tint = StatusAvailable, modifier = Modifier.size(16.dp))
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            if (!h.isActive) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    color = MaterialTheme.colorScheme.errorContainer
+                                                ) {
+                                                    Text(
+                                                        "Archived",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            } else if (h.verified) {
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Icon(Icons.Default.Verified, contentDescription = "Verified", tint = StatusAvailable, modifier = Modifier.size(16.dp))
+                                            }
                                         }
                                     }
                                     Spacer(modifier = Modifier.height(2.dp))
@@ -731,22 +748,42 @@ fun AdminDashboardScreen(
                                             ) {
                                                 Icon(Icons.Outlined.Edit, contentDescription = "Edit hospital", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
                                             }
-                                            IconButton(
-                                                onClick = {
-                                                    removingHospital = h
-                                                    removingHospitalImpact = null
-                                                    isLoadingImpact = true
-                                                    coroutineScope.launch {
-                                                        when (val res = apiRepo.getHospitalImpact(h.id)) {
-                                                            is NetworkResult.Success -> removingHospitalImpact = res.data
-                                                            else -> removingHospitalImpact = ApiRepository.HospitalImpact()
+                                            if (!h.isActive) {
+                                                IconButton(
+                                                    onClick = {
+                                                        coroutineScope.launch {
+                                                            when (val res = apiRepo.updateAdminHospital(h.id, h.name, h.address, h.phone, isActive = true)) {
+                                                                is NetworkResult.Success -> {
+                                                                    Toast.makeText(context, "Hospital restored!", Toast.LENGTH_SHORT).show()
+                                                                    loadAllData()
+                                                                }
+                                                                is NetworkResult.Error -> Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                                                                is NetworkResult.Loading -> {}
+                                                            }
                                                         }
-                                                        isLoadingImpact = false
-                                                    }
-                                                },
-                                                modifier = Modifier.size(34.dp)
-                                            ) {
-                                                Icon(Icons.Outlined.Archive, contentDescription = "Archive or remove hospital", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(17.dp))
+                                                    },
+                                                    modifier = Modifier.size(34.dp)
+                                                ) {
+                                                    Icon(Icons.Outlined.RestoreFromTrash, contentDescription = "Restore hospital", tint = StatusAvailable, modifier = Modifier.size(17.dp))
+                                                }
+                                            } else {
+                                                IconButton(
+                                                    onClick = {
+                                                        removingHospital = h
+                                                        removingHospitalImpact = null
+                                                        isLoadingImpact = true
+                                                        coroutineScope.launch {
+                                                            when (val res = apiRepo.getHospitalImpact(h.id)) {
+                                                                is NetworkResult.Success -> removingHospitalImpact = res.data
+                                                                else -> removingHospitalImpact = ApiRepository.HospitalImpact()
+                                                            }
+                                                            isLoadingImpact = false
+                                                        }
+                                                    },
+                                                    modifier = Modifier.size(34.dp)
+                                                ) {
+                                                    Icon(Icons.Outlined.Archive, contentDescription = "Archive or remove hospital", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(17.dp))
+                                                }
                                             }
                                         }
                                     }
@@ -785,9 +822,18 @@ fun AdminDashboardScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(Icons.Default.History, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(36.dp))
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Text("No Audit Logs Recorded", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            modifier = Modifier.size(56.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Outlined.History, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(28.dp))
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Text("No audit logs yet", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                                        Text("Admin actions will appear here automatically.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }

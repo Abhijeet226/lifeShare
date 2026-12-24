@@ -84,6 +84,7 @@ data class HospitalModel(
     val cityId: String? = null,
     val phone: String = "",
     val verified: Boolean = true,
+    val isActive: Boolean = true,
     val emergencySupport: Boolean = true,
     val latitude: Double = 20.2961,
     val longitude: Double = 85.8245

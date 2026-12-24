@@ -44,6 +44,7 @@ import com.example.abhijeet.bloodbank.data.model.*
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
 import com.example.abhijeet.bloodbank.data.repository.DataManager
 import com.example.abhijeet.bloodbank.data.repository.LocationHelper
+import com.example.abhijeet.bloodbank.ui.components.ShimmerEmergencyRow
 import com.example.abhijeet.bloodbank.ui.theme.*
 import com.google.gson.JsonObject
 import com.google.zxing.BarcodeFormat
@@ -396,8 +397,14 @@ fun EmergencyDetailScreen(
         }
     ) { padding ->
         if (isLoading) {
-            Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = BrandCrimson)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                repeat(3) { ShimmerEmergencyRow() }
             }
         } else if (detailResponse?.emergency == null || unavailableMessage != null) {
             Box(

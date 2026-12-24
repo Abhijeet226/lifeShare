@@ -1465,6 +1465,52 @@ fun FeedbackScreen(
     var userRating by remember { mutableStateOf(5) }
 
     Scaffold(
+        bottomBar = {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shadowElevation = 0.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Button(
+                            onClick = {
+                                val subject = "LifeShare Android Feedback ($userRating Stars)"
+                                val body = """
+                                    User Rating: $userRating / 5
+                                    Feedback:
+                                    $feedbackText
+
+                                    --- System Information ---
+                                    Device: ${Build.MANUFACTURER} ${Build.MODEL}
+                                    Android OS: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})
+                                    LifeShare Version: ${com.example.abhijeet.bloodbank.BuildConfig.VERSION_NAME} (Build ${com.example.abhijeet.bloodbank.BuildConfig.VERSION_CODE})
+                                """.trimIndent()
+
+                                val intent = Intent(Intent.ACTION_SENDTO).apply {
+                                    data = Uri.parse("mailto:Abhijeet.pradhan@gmail.com")
+                                    putExtra(Intent.EXTRA_SUBJECT, subject)
+                                    putExtra(Intent.EXTRA_TEXT, body)
+                                }
+                                try {
+                                    context.startActivity(Intent.createChooser(intent, "Send Feedback via Email"))
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, "No email app found on device", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Submit Feedback", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        },
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.background,
@@ -1560,43 +1606,9 @@ fun FeedbackScreen(
                         value = feedbackText,
                         onValueChange = { feedbackText = it },
                         label = { Text("Your Message or Feature Request") },
-                        modifier = Modifier.fillMaxWidth().height(140.dp),
+                        modifier = Modifier.fillMaxWidth().height(160.dp),
                         shape = RoundedCornerShape(14.dp)
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Button(
-                        onClick = {
-                            val subject = "LifeShare Android Feedback ($userRating Stars)"
-                            val body = """
-                                User Rating: $userRating / 5
-                                Feedback:
-                                $feedbackText
-
-                                --- System Information ---
-                                Device: ${Build.MANUFACTURER} ${Build.MODEL}
-                                Android OS: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})
-                                LifeShare Version: ${com.example.abhijeet.bloodbank.BuildConfig.VERSION_NAME} (Build ${com.example.abhijeet.bloodbank.BuildConfig.VERSION_CODE})
-                            """.trimIndent()
-
-                            val intent = Intent(Intent.ACTION_SENDTO).apply {
-                                data = Uri.parse("mailto:Abhijeet.pradhan@gmail.com")
-                                putExtra(Intent.EXTRA_SUBJECT, subject)
-                                putExtra(Intent.EXTRA_TEXT, body)
-                            }
-                            try {
-                                context.startActivity(Intent.createChooser(intent, "Send Feedback via Email"))
-                            } catch (e: Exception) {
-                                Toast.makeText(context, "No email app found on device", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Submit Feedback", fontWeight = FontWeight.SemiBold)
-                    }
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))

@@ -93,8 +93,13 @@ fun MainContainerScreen(
         selectedTab = BottomNavTab.Home
     }
 
+    // 1b. If Admin/Coordinator is previewing Donor Home, Back returns to Console/Desk first
+    BackHandler(enabled = selectedTab == BottomNavTab.Home && (isAdmin || isCoordinator) && previewDonorHome) {
+        previewDonorHome = false
+    }
+
     // 2. If on Home tab, require double-back press within 2s to exit app
-    BackHandler(enabled = selectedTab == BottomNavTab.Home) {
+    BackHandler(enabled = selectedTab == BottomNavTab.Home && !((isAdmin || isCoordinator) && previewDonorHome)) {
         val now = System.currentTimeMillis()
         if (now - lastBackPressTime < 2000L) {
             (context as? Activity)?.finish()
