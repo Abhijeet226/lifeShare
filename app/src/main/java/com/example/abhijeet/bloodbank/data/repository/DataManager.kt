@@ -28,6 +28,7 @@ class DataManager private constructor(context: Context) {
     private val _isBiometricEnabled = MutableStateFlow(false)
     private val _isLocationSharingEnabled = MutableStateFlow(true)
     private val _darkModePreference = MutableStateFlow("SYSTEM")
+    private val _isDynamicColorEnabled = MutableStateFlow(false)
 
     @Volatile
     private var cachedFcmToken: String? = null
@@ -54,6 +55,7 @@ class DataManager private constructor(context: Context) {
                 _isBiometricEnabled.value = dataStore.isBiometricEnabledFlow.first()
                 _isLocationSharingEnabled.value = dataStore.isLocationSharingEnabledFlow.first()
                 _darkModePreference.value = dataStore.darkModePreferenceFlow.first()
+                _isDynamicColorEnabled.value = dataStore.isDynamicColorEnabledFlow.first()
                 cachedFcmToken = dataStore.getFcmToken()
                 cachedLastLocation = dataStore.getLastKnownLocation()
             } finally {
@@ -66,6 +68,7 @@ class DataManager private constructor(context: Context) {
         ioScope.launch { dataStore.isBiometricEnabledFlow.collect { _isBiometricEnabled.value = it } }
         ioScope.launch { dataStore.isLocationSharingEnabledFlow.collect { _isLocationSharingEnabled.value = it } }
         ioScope.launch { dataStore.darkModePreferenceFlow.collect { _darkModePreference.value = it } }
+        ioScope.launch { dataStore.isDynamicColorEnabledFlow.collect { _isDynamicColorEnabled.value = it } }
     }
 
     /**
@@ -81,6 +84,7 @@ class DataManager private constructor(context: Context) {
     val isBiometricEnabledFlow: Flow<Boolean> = dataStore.isBiometricEnabledFlow
     val isLocationSharingEnabledFlow: Flow<Boolean> = dataStore.isLocationSharingEnabledFlow
     val darkModePreferenceFlow: Flow<String> = dataStore.darkModePreferenceFlow
+    val isDynamicColorEnabledFlow: Flow<Boolean> = dataStore.isDynamicColorEnabledFlow
 
     var authToken: String?
         get() = _authToken.value
@@ -141,6 +145,13 @@ class DataManager private constructor(context: Context) {
         set(value) {
             _darkModePreference.value = value
             ioScope.launch { dataStore.setDarkModePreference(value) }
+        }
+
+    var isDynamicColorEnabled: Boolean
+        get() = _isDynamicColorEnabled.value
+        set(value) {
+            _isDynamicColorEnabled.value = value
+            ioScope.launch { dataStore.setDynamicColorEnabled(value) }
         }
 
     var fcmToken: String?

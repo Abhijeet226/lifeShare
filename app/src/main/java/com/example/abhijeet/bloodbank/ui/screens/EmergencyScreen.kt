@@ -1,6 +1,7 @@
 package com.example.abhijeet.bloodbank.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -79,8 +80,23 @@ fun EmergencyScreen(
                     Text(
                         text = "Emergency SOS Broadcasts",
                         fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f)
                     )
+                    if (emergencies.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = BrandCrimson.copy(alpha = 0.12f)
+                        ) {
+                            Text(
+                                text = "${emergencies.size} Active",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = BrandCrimson,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -90,7 +106,7 @@ fun EmergencyScreen(
                 containerColor = BrandCrimson,
                 contentColor = Color.White,
                 shape = RoundedCornerShape(18.dp),
-                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp)
+                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp, pressedElevation = 4.dp)
             ) {
                 Icon(Icons.Default.AddAlert, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -121,15 +137,15 @@ fun EmergencyScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(top = 2.dp, bottom = 84.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    contentPadding = PaddingValues(top = 6.dp, bottom = 96.dp)
                 ) {
                     item {
                         Text(
-                            text = "Urgent volunteer requirements in your area (Pull down to refresh)",
+                            text = "Tap any request to view full medical details and coordinate.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 0.dp, bottom = 2.dp)
+                            modifier = Modifier.padding(start = 4.dp, bottom = 10.dp)
                         )
                     }
 
@@ -161,31 +177,11 @@ fun EmergencyScreen(
                             }
                         }
                     } else {
-                        itemsIndexed(emergencies, key = { index, req -> if (req.id.isNotBlank()) "${req.id}_$index" else "em_$index" }) { _, req ->
+                        itemsIndexed(emergencies, key = { index, req -> if (req.id.isNotBlank()) "${req.id}_$index" else "em_$index" }) { index, req ->
                             EmergencyItemCard(
                                 request = req,
-                                onClick = { onNavigateToEmergencyDetail(req.id) },
-                                onShare = {
-                                    val shareBody = """
-                                        🚨 URGENT: Voluntary Blood Needed!
-                                        Patient: ${req.patientName}
-                                        Blood Group: ${req.bloodGroup} (Transfusion Required)
-                                        Units Needed: ${req.unitsRequired} Unit(s)
-                                        Hospital: ${req.hospital}
-                                        Address: ${req.hospitalAddress.ifBlank { req.city }}
-                                        Urgency: ${req.urgency}
-                                        
-                                        Respond or coordinate directly on LifeShare:
-                                        https://lifeshare-74c2.onrender.com/emergency/${req.id}
-                                        lifeshare://emergency/${req.id}
-                                    """.trimIndent()
-
-                                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                        putExtra(Intent.EXTRA_TEXT, shareBody)
-                                        type = "text/plain"
-                                    }
-                                    context.startActivity(Intent.createChooser(sendIntent, "Broadcast Emergency SOS"))
-                                }
+                                shape = segmentedListShape(index, emergencies.size),
+                                onClick = { onNavigateToEmergencyDetail(req.id) }
                             )
                         }
                     }
@@ -195,139 +191,112 @@ fun EmergencyScreen(
     }
 }
 
+fun segmentedListShape(index: Int, totalCount: Int): RoundedCornerShape {
+    val outer = 20.dp
+    val inner = 4.dp
+    return when {
+        totalCount <= 1 -> RoundedCornerShape(outer)
+        index == 0 -> RoundedCornerShape(topStart = outer, topEnd = outer, bottomStart = inner, bottomEnd = inner)
+        index == totalCount - 1 -> RoundedCornerShape(topStart = inner, topEnd = inner, bottomStart = outer, bottomEnd = outer)
+        else -> RoundedCornerShape(inner)
+    }
+}
+
 @Composable
 fun EmergencyItemCard(
     request: EmergencyRequest,
-    onClick: () -> Unit,
-    onShare: (() -> Unit)? = null
+    shape: RoundedCornerShape = RoundedCornerShape(20.dp),
+    onClick: () -> Unit
 ) {
-    Card(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp)
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left Column: Blood Group Avatar Badge
+            // Left: Circular Blood Group Badge (Gmail Expressive style)
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
                 color = BrandCrimson,
-                modifier = Modifier.size(46.dp)
+                modifier = Modifier.size(44.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = request.bloodGroup,
                         color = Color.White,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(14.dp))
 
-            // Middle Column: Patient, Hospital Location & Units Needed
+            // 3-line scannable hierarchy
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = request.patientName.ifBlank { "Patient in Need" },
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (request.isCritical) MaterialTheme.colorScheme.errorContainer else BrandCrimson.copy(alpha = 0.10f)
+                    ) {
+                        Text(
+                            text = request.urgency.uppercase(),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            color = if (request.isCritical) MaterialTheme.colorScheme.error else BrandCrimson,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+
                 Text(
-                    text = request.patientName.ifBlank { "Patient in Need" },
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    text = "${request.hospital.ifBlank { "Hospital" }} • ${request.city.ifBlank { "Odisha" }}",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        Icons.Default.LocalHospital,
-                        contentDescription = null,
-                        tint = BrandCrimson,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "${request.hospital.ifBlank { "Hospital" }} • ${request.city.ifBlank { "Odisha" }}",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                    )
+                val unitLabel = "${request.unitsRequired} ${if (request.unitsRequired == 1) "unit" else "units"} needed"
+                val responseLabel = if (request.acceptedCount > 0) {
+                    "${request.acceptedCount} ${if (request.acceptedCount == 1) "donor" else "donors"} responded"
+                } else {
+                    "Awaiting donors"
                 }
-
                 Text(
-                    text = "${request.unitsRequired} ${if (request.unitsRequired == 1) "Unit" else "Units"} Needed • Voluntary",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.primary
+                    text = "$unitLabel • $responseLabel",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            // Right Column: Urgency Chip & Compact Respond Action + Share
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = if (request.isCritical) MaterialTheme.colorScheme.errorContainer else BrandCrimson.copy(alpha = 0.12f)
-                ) {
-                    Text(
-                        text = request.urgency.uppercase(),
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                        color = if (request.isCritical) MaterialTheme.colorScheme.error else BrandCrimson,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (onShare != null) {
-                        IconButton(
-                            onClick = onShare,
-                            modifier = Modifier.size(22.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Share,
-                                contentDescription = "Share SOS",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
-                    }
-                    Text(
-                        text = "Respond",
-                        fontWeight = FontWeight.Bold,
-                        color = BrandCrimson,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    Spacer(modifier = Modifier.width(2.dp))
-                    Icon(
-                        Icons.Default.ChevronRight,
-                        contentDescription = null,
-                        tint = BrandCrimson,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
             }
         }
     }

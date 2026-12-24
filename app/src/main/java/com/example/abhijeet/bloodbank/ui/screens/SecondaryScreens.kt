@@ -5,6 +5,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,7 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -365,6 +373,7 @@ fun SettingScreen(
     var hideMobileNumber by remember { mutableStateOf(currentUser?.hideMobileNumber ?: false) }
     var hospitalOnlyVisibility by remember { mutableStateOf(currentUser?.hospitalOnlyVisibility ?: false) }
     var darkModePref by remember { mutableStateOf(dataManager.darkModePreference) }
+    var dynamicColorEnabled by remember { mutableStateOf(dataManager.isDynamicColorEnabled) }
 
     var showServerUrlDialog by remember { mutableStateOf(false) }
     var serverUrlInput by remember { mutableStateOf(apiRepo.baseUrl) }
@@ -714,6 +723,34 @@ fun SettingScreen(
                             )
                         }
                     }
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SettingsIconBadge(Icons.Default.ColorLens, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Material You Colors", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                Text("Match app accent colors to your wallpaper", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = dynamicColorEnabled,
+                                onCheckedChange = { enabled ->
+                                    dynamicColorEnabled = enabled
+                                    dataManager.isDynamicColorEnabled = enabled
+                                }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -795,26 +832,32 @@ fun SettingScreen(
                         )
                     }
 
-                    if (advancedExpanded) {
-                        SettingsRowDivider()
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = "Connected URL: ${apiRepo.baseUrl}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Button(
-                                onClick = { showServerUrlDialog = true },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                ),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Icon(Icons.Default.Dns, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Configure Server & Ping Health")
+                    AnimatedVisibility(
+                        visible = advancedExpanded,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column {
+                            SettingsRowDivider()
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = "Connected URL: ${apiRepo.baseUrl}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Button(
+                                    onClick = { showServerUrlDialog = true },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    ),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Default.Dns, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Configure Server & Ping Health")
+                                }
                             }
                         }
                     }
@@ -1294,6 +1337,7 @@ private fun AboutInfoRow(
 fun AboutScreen(
     onNavigateBack: () -> Unit
 ) {
+    val context = LocalContext.current
     Scaffold(
         topBar = {
             Surface(
@@ -1327,14 +1371,17 @@ fun AboutScreen(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = BrandCrimson.copy(alpha = 0.14f),
-                    modifier = Modifier.size(72.dp)
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                    modifier = Modifier.size(80.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.VolunteerActivism, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(36.dp))
-                    }
+                    Image(
+                        painter = painterResource(id = com.example.abhijeet.bloodbank.R.drawable.app_logo),
+                        contentDescription = "LifeShare Logo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
@@ -1407,18 +1454,46 @@ fun AboutScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            SecondarySectionLabel("MISSION")
+            SecondarySectionLabel("MISSION & SUPPORT")
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "Dedicated to connecting voluntary lifesavers, hospitals, and emergency coordinators across Odisha with fast, privacy-first coordination.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Column {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Dedicated to connecting voluntary lifesavers, hospitals, and emergency coordinators across Odisha with fast, privacy-first coordination.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    SecondaryRowDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val intent = Intent(Intent.ACTION_SENDTO).apply {
+                                    data = Uri.parse("mailto:Abhijeet.pradhan@gmail.com")
+                                    putExtra(Intent.EXTRA_SUBJECT, "LifeShare Support Inquiry")
+                                }
+                                try {
+                                    context.startActivity(Intent.createChooser(intent, "Contact Support"))
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, "No email app found on device", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SecondaryIconBadge(Icons.Default.Email, tint = BrandCrimson)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Contact Support", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Abhijeet.pradhan@gmail.com", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(14.dp))
+                    }
                 }
             }
 

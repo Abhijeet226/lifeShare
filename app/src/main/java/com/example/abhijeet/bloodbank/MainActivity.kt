@@ -64,6 +64,7 @@ class MainActivity : FragmentActivity() {
         setContent {
             val dataManager = remember { DataManager.getInstance(this) }
             val themePref by dataManager.darkModePreferenceFlow.collectAsState(initial = dataManager.darkModePreference)
+            val dynamicColorEnabled by dataManager.isDynamicColorEnabledFlow.collectAsState(initial = dataManager.isDynamicColorEnabled)
             val isSystemDark = isSystemInDarkTheme()
             val isDark = when (themePref) {
                 "DARK", "AMOLED" -> true
@@ -112,7 +113,7 @@ class MainActivity : FragmentActivity() {
 
             LifeShareTheme(
                 darkTheme = isDark,
-                dynamicColor = false,
+                dynamicColor = dynamicColorEnabled,
                 amoledMode = isAmoled
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {

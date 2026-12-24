@@ -2,6 +2,7 @@ package com.example.abhijeet.bloodbank.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -230,90 +231,77 @@ fun SearchScreen() {
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 80.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    itemsIndexed(donors, key = { index, d -> if (d.id.isNotBlank()) "${d.id}_$index" else "dn_$index" }) { _, donor ->
-                        Card(
+                    itemsIndexed(donors, key = { index, d -> if (d.id.isNotBlank()) "${d.id}_$index" else "dn_$index" }) { index, donor ->
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                            shape = segmentedListShape(index, donors.size),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shadowElevation = 0.dp
                         ) {
                             Row(
-                                modifier = Modifier.padding(14.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // Blood Group Squircle Badge
+                                // Left: Circular Blood Group Badge
                                 Surface(
-                                    modifier = Modifier.size(50.dp),
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = BrandCrimson,
-                                    shadowElevation = 2.dp
+                                    modifier = Modifier.size(44.dp),
+                                    shape = CircleShape,
+                                    color = BrandCrimson
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Text(donor.bloodGroup, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                                        Text(donor.bloodGroup, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(14.dp))
 
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             text = donor.name,
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f, fill = false)
                                         )
                                         if (donor.isVerified) {
                                             Spacer(modifier = Modifier.width(4.dp))
-                                            Icon(Icons.Default.Verified, contentDescription = "Verified", tint = StatusAvailable, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Default.Verified, contentDescription = "Verified", tint = StatusAvailable, modifier = Modifier.size(15.dp))
                                         }
                                     }
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                                        Spacer(modifier = Modifier.width(2.dp))
-                                        Text(
-                                            text = "${donor.location}, Odisha",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                    val metaParts = buildList {
+                                        add(donor.location)
+                                        if (donor.distanceKm > 0) {
+                                            add("${String.format("%.1f", donor.distanceKm)} km away")
+                                        }
                                     }
-                                    if (donor.distanceKm > 0) {
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = "${String.format("%.1f", donor.distanceKm)} km away",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
+                                    Text(
+                                        text = metaParts.joinToString(" • "),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
 
                                 Spacer(modifier = Modifier.width(8.dp))
 
-                                // Clean Call Action Button
+                                // Clean icon-only Call Action (Gmail Expressive style)
                                 if (donor.mobileNumber.isNotBlank()) {
-                                    FilledTonalButton(
+                                    IconButton(
                                         onClick = {
                                             val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${donor.mobileNumber}"))
                                             context.startActivity(intent)
-                                        },
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.filledTonalButtonColors(
-                                            containerColor = StatusAvailableContainer,
-                                            contentColor = StatusAvailable
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                                        }
                                     ) {
-                                        Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Call", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false)
+                                        Icon(Icons.Outlined.Call, contentDescription = "Call Donor", tint = StatusAvailable, modifier = Modifier.size(20.dp))
                                     }
                                 }
                             }

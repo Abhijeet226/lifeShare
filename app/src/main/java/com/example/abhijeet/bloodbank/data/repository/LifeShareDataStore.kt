@@ -30,6 +30,7 @@ class LifeShareDataStore(private val context: Context) {
         private val KEY_BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
         private val KEY_LOCATION_SHARING_ENABLED = booleanPreferencesKey("location_sharing_enabled")
         private val KEY_DARK_MODE = stringPreferencesKey("dark_mode_preference")
+        private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color_enabled")
         private val KEY_CUSTOM_BASE_URL = stringPreferencesKey("custom_base_url")
         private val KEY_SEEN_SOS_IDS = stringSetPreferencesKey("seen_sos_ids")
         private val KEY_OFFLINE_BLOODBANKS = stringPreferencesKey("offline_bloodbanks_json")
@@ -84,6 +85,12 @@ class LifeShareDataStore(private val context: Context) {
             if (exception is IOException) emit(emptyPreferences()) else throw exception
         }
         .map { preferences -> preferences[KEY_DARK_MODE] ?: "SYSTEM" }
+
+    val isDynamicColorEnabledFlow: Flow<Boolean> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) emit(emptyPreferences()) else throw exception
+        }
+        .map { preferences -> preferences[KEY_DYNAMIC_COLOR] ?: false }
 
     val customBaseUrlFlow: Flow<String?> = context.dataStore.data
         .catch { exception ->
@@ -172,6 +179,12 @@ class LifeShareDataStore(private val context: Context) {
     suspend fun setDarkModePreference(mode: String) {
         context.dataStore.edit { preferences ->
             preferences[KEY_DARK_MODE] = mode
+        }
+    }
+
+    suspend fun setDynamicColorEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_DYNAMIC_COLOR] = enabled
         }
     }
 
