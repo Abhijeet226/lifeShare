@@ -1,4 +1,14 @@
-# LifeShare Blood Bank - Comprehensive Engineering & Build Log
+# LifeShare Blood Bank - Engineering & Build Log
+
+> [!IMPORTANT]
+> **Current Architecture (Compose v3 — `3.0-compose`)**
+> The root Android app is now 100% Kotlin + Jetpack Compose (Material 3) with Kotlin Coroutines, Jetpack DataStore (`LifeShareDataStore`), `ApiRepository` (OkHttp `suspend` + retry/backoff & connectivity interceptors), single-Activity navigation (`LifeShareNavHost`), unit tests (`TransfusionEngineTest`, `RetryWithBackoffInterceptorTest`), and CI release R8/ProGuard verification (`.github/workflows/android-ci.yml`).
+>
+> **Backend (`backend/`)** adds live public metrics (`GET /api/stats/summary`), security headers, auth rate limiting, and `crypto.randomInt`-based OTP/temporary password generation.
+>
+> *The sections below are retained as a historical archive of the legacy Java/XML v1/v2 implementation.*
+
+---
 
 **Project**: LifeShare Android App & MongoDB Atlas Cloud Backend  
 **Platform**: Android (Java, Material 3, API 24 - 34) & Node.js REST API (Express, Mongoose, MongoDB Atlas)  

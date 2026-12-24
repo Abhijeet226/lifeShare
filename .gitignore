@@ -23,3 +23,6 @@ backend/.env.*
 backend/config/serviceAccountKey.json
 backend/config/*.json
 !backend/config/package.json
+
+# Legacy Archive (excluded from Compose v3 repo)
+bloodbank_mvc/

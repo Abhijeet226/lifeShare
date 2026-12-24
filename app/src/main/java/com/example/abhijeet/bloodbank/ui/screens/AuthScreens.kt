@@ -74,8 +74,9 @@ fun SplashScreen(
     )
 
     LaunchedEffect(Unit) {
-        delay(1800)
         val dataManager = DataManager.getInstance(context)
+        dataManager.awaitInitialized()
+        delay(1800)
         ApiRepository.getInstance().tokenProvider = { dataManager.authToken }
         if (dataManager.isLoggedIn) {
             onNavigateToHome()

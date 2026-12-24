@@ -2,16 +2,38 @@ package com.example.abhijeet.bloodbank.data.repository
 
 import android.content.Context
 import com.example.abhijeet.bloodbank.data.model.UserProfile
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 
 /**
- * Thread-safe persistent session and preferences facade backed by Jetpack DataStore
+ * Thread-safe, non-blocking persistent session and preferences facade backed by Jetpack DataStore.
+ *
+ * Uses an in-memory snapshot hydrated asynchronously on [Dispatchers.IO] and kept in sync
+ * with DataStore [Flow]s so UI callers never block the main thread with `runBlocking`.
  */
 class DataManager private constructor(context: Context) {
 
     private val dataStore = LifeShareDataStore.getInstance(context.applicationContext)
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val initialized = CompletableDeferred<Unit>()
+
+    private val _authToken = MutableStateFlow<String?>(null)
+    private val _currentUser = MutableStateFlow<UserProfile?>(null)
+    private val _isBiometricEnabled = MutableStateFlow(false)
+    private val _isLocationSharingEnabled = MutableStateFlow(true)
+    private val _darkModePreference = MutableStateFlow("SYSTEM")
+
+    @Volatile
+    private var cachedFcmToken: String? = null
+
+    @Volatile
+    private var cachedLastLocation: Pair<Double, Double>? = null
 
     companion object {
         @Volatile
@@ -24,6 +46,36 @@ class DataManager private constructor(context: Context) {
         }
     }
 
+    init {
+        ioScope.launch {
+            try {
+                _authToken.value = dataStore.getAuthToken()
+                _currentUser.value = dataStore.getCurrentUser()
+                _isBiometricEnabled.value = dataStore.isBiometricEnabledFlow.first()
+                _isLocationSharingEnabled.value = dataStore.isLocationSharingEnabledFlow.first()
+                _darkModePreference.value = dataStore.darkModePreferenceFlow.first()
+                cachedFcmToken = dataStore.getFcmToken()
+                cachedLastLocation = dataStore.getLastKnownLocation()
+            } finally {
+                initialized.complete(Unit)
+            }
+        }
+
+        ioScope.launch { dataStore.authTokenFlow.collect { _authToken.value = it } }
+        ioScope.launch { dataStore.currentUserFlow.collect { _currentUser.value = it } }
+        ioScope.launch { dataStore.isBiometricEnabledFlow.collect { _isBiometricEnabled.value = it } }
+        ioScope.launch { dataStore.isLocationSharingEnabledFlow.collect { _isLocationSharingEnabled.value = it } }
+        ioScope.launch { dataStore.darkModePreferenceFlow.collect { _darkModePreference.value = it } }
+    }
+
+    /**
+     * Suspends until the initial DataStore snapshot has been hydrated into memory.
+     * Safe to call from `LaunchedEffect` / splash startup before reading [isLoggedIn].
+     */
+    suspend fun awaitInitialized() {
+        initialized.await()
+    }
+
     val authTokenFlow: Flow<String?> = dataStore.authTokenFlow
     val currentUserFlow: Flow<UserProfile?> = dataStore.currentUserFlow
     val isBiometricEnabledFlow: Flow<Boolean> = dataStore.isBiometricEnabledFlow
@@ -31,46 +83,87 @@ class DataManager private constructor(context: Context) {
     val darkModePreferenceFlow: Flow<String> = dataStore.darkModePreferenceFlow
 
     var authToken: String?
-        get() = runBlocking { dataStore.getAuthToken() }
-        set(value) = runBlocking { dataStore.saveAuthToken(value) }
+        get() = _authToken.value
+        set(value) {
+            _authToken.value = value
+            ioScope.launch { dataStore.saveAuthToken(value) }
+        }
 
     val isLoggedIn: Boolean
-        get() = !authToken.isNullOrBlank()
+        get() = !_authToken.value.isNullOrBlank()
 
     fun saveCurrentUser(user: UserProfile) {
-        runBlocking { dataStore.saveCurrentUser(user) }
+        _currentUser.value = user
+        if (!user.token.isNullOrBlank()) {
+            _authToken.value = user.token
+        }
+        ioScope.launch { dataStore.saveCurrentUser(user) }
     }
 
-    fun getCurrentUser(): UserProfile? {
-        return runBlocking { dataStore.getCurrentUser() }
+    suspend fun saveCurrentUserAsync(user: UserProfile) {
+        _currentUser.value = user
+        if (!user.token.isNullOrBlank()) {
+            _authToken.value = user.token
+        }
+        dataStore.saveCurrentUser(user)
+    }
+
+    fun getCurrentUser(): UserProfile? = _currentUser.value
+
+    suspend fun getCurrentUserAsync(): UserProfile? {
+        awaitInitialized()
+        return _currentUser.value
     }
 
     fun setLastKnownLocation(lat: Double, lng: Double) {
-        runBlocking { dataStore.saveLastKnownLocation(lat, lng) }
+        cachedLastLocation = Pair(lat, lng)
+        ioScope.launch { dataStore.saveLastKnownLocation(lat, lng) }
     }
 
-    fun getLastKnownLocation(): Pair<Double, Double>? {
-        return runBlocking { dataStore.getLastKnownLocation() }
-    }
+    fun getLastKnownLocation(): Pair<Double, Double>? = cachedLastLocation
 
     var isBiometricEnabled: Boolean
-        get() = runBlocking { dataStore.isBiometricEnabledFlow.first() }
-        set(value) = runBlocking { dataStore.setBiometricEnabled(value) }
+        get() = _isBiometricEnabled.value
+        set(value) {
+            _isBiometricEnabled.value = value
+            ioScope.launch { dataStore.setBiometricEnabled(value) }
+        }
 
     var isLocationSharingEnabled: Boolean
-        get() = runBlocking { dataStore.isLocationSharingEnabledFlow.first() }
-        set(value) = runBlocking { dataStore.setLocationSharingEnabled(value) }
+        get() = _isLocationSharingEnabled.value
+        set(value) {
+            _isLocationSharingEnabled.value = value
+            ioScope.launch { dataStore.setLocationSharingEnabled(value) }
+        }
 
     var darkModePreference: String
-        get() = runBlocking { dataStore.darkModePreferenceFlow.first() }
-        set(value) = runBlocking { dataStore.setDarkModePreference(value) }
+        get() = _darkModePreference.value
+        set(value) {
+            _darkModePreference.value = value
+            ioScope.launch { dataStore.setDarkModePreference(value) }
+        }
 
     var fcmToken: String?
-        get() = runBlocking { dataStore.getFcmToken() }
-        set(value) = runBlocking { if (value != null) dataStore.saveFcmToken(value) }
+        get() = cachedFcmToken
+        set(value) {
+            cachedFcmToken = value
+            if (value != null) {
+                ioScope.launch { dataStore.saveFcmToken(value) }
+            }
+        }
 
     fun clearSession() {
-        runBlocking { dataStore.clearSession() }
+        _authToken.value = null
+        _currentUser.value = null
+        cachedFcmToken = null
+        ioScope.launch { dataStore.clearSession() }
+    }
+
+    suspend fun clearSessionAsync() {
+        _authToken.value = null
+        _currentUser.value = null
+        cachedFcmToken = null
+        dataStore.clearSession()
     }
 
     suspend fun saveCachedBloodBanks(json: String) = dataStore.saveCachedBloodBanks(json)
