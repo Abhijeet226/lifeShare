@@ -17,6 +17,7 @@ const hospitalSchema = new mongoose.Schema({
   phone: { type: String, default: '' },
   verified: { type: Boolean, default: true },
   isVerified: { type: Boolean, default: true },
+  isActive: { type: Boolean, default: true, index: true },
   emergencySupport: { type: Boolean, default: true },
   cityId: {
     type: mongoose.Schema.Types.ObjectId,

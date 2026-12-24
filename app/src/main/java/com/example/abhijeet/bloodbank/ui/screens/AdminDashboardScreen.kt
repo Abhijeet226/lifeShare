@@ -55,6 +55,10 @@ fun AdminDashboardScreen(
     var isLoading by remember { mutableStateOf(false) }
 
     var showAddHospitalDialog by remember { mutableStateOf(false) }
+    var editingHospital by remember { mutableStateOf<HospitalModel?>(null) }
+    var removingHospital by remember { mutableStateOf<HospitalModel?>(null) }
+    var removingHospitalImpact by remember { mutableStateOf<ApiRepository.HospitalImpact?>(null) }
+    var isLoadingImpact by remember { mutableStateOf(false) }
     var showAddCampDialog by remember { mutableStateOf(false) }
     var selectedUserForAction by remember { mutableStateOf<AdminUserItem?>(null) }
 
@@ -710,10 +714,41 @@ fun AdminDashboardScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Phone, contentDescription = null, modifier = Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(h.phone.ifBlank { "No contact listed" }, style = MaterialTheme.typography.bodySmall, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                            Icon(Icons.Default.Phone, contentDescription = null, modifier = Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(h.phone.ifBlank { "No contact listed" }, style = MaterialTheme.typography.bodySmall, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            IconButton(
+                                                onClick = { editingHospital = h },
+                                                modifier = Modifier.size(34.dp)
+                                            ) {
+                                                Icon(Icons.Outlined.Edit, contentDescription = "Edit hospital", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    removingHospital = h
+                                                    removingHospitalImpact = null
+                                                    isLoadingImpact = true
+                                                    coroutineScope.launch {
+                                                        when (val res = apiRepo.getHospitalImpact(h.id)) {
+                                                            is NetworkResult.Success -> removingHospitalImpact = res.data
+                                                            else -> removingHospitalImpact = ApiRepository.HospitalImpact()
+                                                        }
+                                                        isLoadingImpact = false
+                                                    }
+                                                },
+                                                modifier = Modifier.size(34.dp)
+                                            ) {
+                                                Icon(Icons.Outlined.Archive, contentDescription = "Archive or remove hospital", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(17.dp))
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -844,6 +879,200 @@ fun AdminDashboardScreen(
                 onCreated = {
                     showAddHospitalDialog = false
                     loadAllData()
+                }
+            )
+        }
+
+        editingHospital?.let { target ->
+            var name by remember(target.id) { mutableStateOf(target.name) }
+            var address by remember(target.id) { mutableStateOf(target.address) }
+            var phone by remember(target.id) { mutableStateOf(target.phone) }
+            var syncActive by remember(target.id) { mutableStateOf(false) }
+            var isSaving by remember(target.id) { mutableStateOf(false) }
+
+            AlertDialog(
+                onDismissRequest = { if (!isSaving) editingHospital = null },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(24.dp),
+                title = { Text("Edit Hospital", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it },
+                            label = { Text("Hospital Name") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = address,
+                            onValueChange = { address = it },
+                            label = { Text("Address") },
+                            maxLines = 2,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = phone,
+                            onValueChange = { phone = it },
+                            label = { Text("Contact Phone") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().clickable { syncActive = !syncActive }
+                        ) {
+                            Checkbox(checked = syncActive, onCheckedChange = { syncActive = it })
+                            Text(
+                                "Sync name/address to active emergencies (past certificates stay unchanged)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = !isSaving && name.isNotBlank() && address.isNotBlank(),
+                        onClick = {
+                            isSaving = true
+                            coroutineScope.launch {
+                                when (val res = apiRepo.updateAdminHospital(
+                                    hospitalId = target.id,
+                                    name = name,
+                                    address = address,
+                                    phone = phone,
+                                    syncActiveEmergencies = syncActive
+                                )) {
+                                    is NetworkResult.Success -> {
+                                        Toast.makeText(context, res.data, Toast.LENGTH_SHORT).show()
+                                        editingHospital = null
+                                        loadAllData()
+                                    }
+                                    is NetworkResult.Error -> {
+                                        Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                                    }
+                                    is NetworkResult.Loading -> {}
+                                }
+                                isSaving = false
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+                    ) {
+                        Text(if (isSaving) "Saving..." else "Save", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(enabled = !isSaving, onClick = { editingHospital = null }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
+
+        removingHospital?.let { target ->
+            val impact = removingHospitalImpact
+            var isWorking by remember(target.id) { mutableStateOf(false) }
+
+            AlertDialog(
+                onDismissRequest = { if (!isWorking) removingHospital = null },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(24.dp),
+                icon = { Icon(Icons.Outlined.Archive, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                title = { Text("Archive or Remove", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(target.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                        if (isLoadingImpact) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Text("Checking linked emergencies & donors...", style = MaterialTheme.typography.bodySmall)
+                            }
+                        } else if (impact != null) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Active emergencies: ${impact.activeEmergencies}", style = MaterialTheme.typography.bodySmall)
+                                    Text("Responding donors: ${impact.respondingDonors}", style = MaterialTheme.typography.bodySmall)
+                                    Text("Assigned coordinators: ${impact.coordinators}", style = MaterialTheme.typography.bodySmall)
+                                    Text("Past completed donations: ${impact.historicalDonations}", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            Text(
+                                text = if (impact.canHardDelete) {
+                                    "No linked records found. Archiving hides it safely; deleting removes it permanently."
+                                } else {
+                                    "Hard delete is blocked to protect active emergencies and past certificates. Archive hides this hospital from new SOS posts while keeping everything intact."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = !isWorking && !isLoadingImpact,
+                        onClick = {
+                            isWorking = true
+                            coroutineScope.launch {
+                                when (val res = apiRepo.archiveOrDeleteAdminHospital(target.id, archiveOnly = true)) {
+                                    is NetworkResult.Success -> {
+                                        Toast.makeText(context, res.data, Toast.LENGTH_LONG).show()
+                                        removingHospital = null
+                                        loadAllData()
+                                    }
+                                    is NetworkResult.Error -> {
+                                        Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                                    }
+                                    is NetworkResult.Loading -> {}
+                                }
+                                isWorking = false
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+                    ) {
+                        Text(if (isWorking) "Archiving..." else "Archive", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (impact?.canHardDelete == true) {
+                            TextButton(
+                                enabled = !isWorking,
+                                onClick = {
+                                    isWorking = true
+                                    coroutineScope.launch {
+                                        when (val res = apiRepo.archiveOrDeleteAdminHospital(target.id, archiveOnly = false)) {
+                                            is NetworkResult.Success -> {
+                                                Toast.makeText(context, res.data, Toast.LENGTH_LONG).show()
+                                                removingHospital = null
+                                                loadAllData()
+                                            }
+                                            is NetworkResult.Error -> {
+                                                Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                                            }
+                                            is NetworkResult.Loading -> {}
+                                        }
+                                        isWorking = false
+                                    }
+                                }
+                            ) {
+                                Text("Delete", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        TextButton(enabled = !isWorking, onClick = { removingHospital = null }) {
+                            Text("Cancel")
+                        }
+                    }
                 }
             )
         }

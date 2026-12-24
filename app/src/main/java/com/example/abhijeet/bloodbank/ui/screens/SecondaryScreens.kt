@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -82,6 +83,9 @@ fun NotificationCenterScreen(
     var showClearAllDialog by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     val isSelectionMode = selectedIds.isNotEmpty()
+    BackHandler(enabled = isSelectionMode) {
+        selectedIds = emptySet()
+    }
 
     fun loadNotifications(pullRefresh: Boolean = false) {
         if (pullRefresh) isRefreshing = true else isLoading = true
@@ -204,7 +208,18 @@ fun NotificationCenterScreen(
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    actionColor = MaterialTheme.colorScheme.inversePrimary,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+        },
         topBar = {
             if (isSelectionMode) {
                 TopAppBar(
@@ -409,8 +424,13 @@ fun NotificationCenterScreen(
                                         isStartToEnd -> Icons.Outlined.MarkEmailUnread
                                         else -> Icons.Outlined.Delete
                                     }
+                                    val actionText = when {
+                                        isStartToEnd && isUnread -> "Mark read"
+                                        isStartToEnd -> "Mark unread"
+                                        else -> "Delete"
+                                    }
                                     val iconScale by animateFloatAsState(
-                                        targetValue = if (dismissState.targetValue != SwipeToDismissBoxValue.Settled) 1.15f else 0.85f,
+                                        targetValue = if (dismissState.targetValue != SwipeToDismissBoxValue.Settled) 1.08f else 0.92f,
                                         label = "SwipeIconScale"
                                     )
                                     Box(
@@ -422,12 +442,19 @@ fun NotificationCenterScreen(
                                         contentAlignment = if (isStartToEnd) Alignment.CenterStart else Alignment.CenterEnd
                                     ) {
                                         if (direction != SwipeToDismissBoxValue.Settled) {
-                                            Icon(
-                                                imageVector = icon,
-                                                contentDescription = null,
-                                                tint = iconTint,
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                                 modifier = Modifier.scale(iconScale)
-                                            )
+                                            ) {
+                                                if (isStartToEnd) {
+                                                    Icon(imageVector = icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                                    Text(actionText, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = iconTint)
+                                                } else {
+                                                    Text(actionText, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = iconTint)
+                                                    Icon(imageVector = icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                                }
+                                            }
                                         }
                                     }
                                 }

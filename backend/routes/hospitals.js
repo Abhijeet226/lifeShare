@@ -10,7 +10,7 @@ const { isValidCoordinate } = require('../services/locationService');
 router.get('/', async (req, res) => {
   try {
     const { city, cityId, search } = req.query;
-    const query = {};
+    const query = { isActive: { $ne: false } };
 
     if (cityId) {
       query.cityId = cityId;

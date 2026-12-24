@@ -1376,6 +1376,75 @@ class ApiRepository private constructor() {
         }
     }
 
+    data class HospitalImpact(
+        val activeEmergencies: Int = 0,
+        val respondingDonors: Int = 0,
+        val coordinators: Int = 0,
+        val historicalDonations: Int = 0,
+        val canHardDelete: Boolean = false
+    )
+
+    suspend fun getHospitalImpact(hospitalId: String): NetworkResult<HospitalImpact> {
+        val request = Request.Builder().url("$baseUrl/admin/hospitals/$hospitalId/impact").get().build()
+        return when (val res = executeRequest(request)) {
+            is NetworkResult.Success -> {
+                val imp = res.data.getAsJsonObject("impact")
+                if (imp != null) {
+                    NetworkResult.Success(
+                        HospitalImpact(
+                            activeEmergencies = imp.get("activeEmergencies")?.asInt ?: 0,
+                            respondingDonors = imp.get("respondingDonors")?.asInt ?: 0,
+                            coordinators = imp.get("coordinators")?.asInt ?: 0,
+                            historicalDonations = imp.get("historicalDonations")?.asInt ?: 0,
+                            canHardDelete = imp.get("canHardDelete")?.asBoolean ?: false
+                        )
+                    )
+                } else NetworkResult.Success(HospitalImpact())
+            }
+            is NetworkResult.Error -> res
+            is NetworkResult.Loading -> NetworkResult.Loading
+        }
+    }
+
+    suspend fun updateAdminHospital(
+        hospitalId: String,
+        name: String,
+        address: String,
+        phone: String,
+        isActive: Boolean? = null,
+        syncActiveEmergencies: Boolean = false
+    ): NetworkResult<String> {
+        val payload = JsonObject().apply {
+            addProperty("name", name.trim())
+            addProperty("address", address.trim())
+            addProperty("phone", phone.trim())
+            if (isActive != null) addProperty("isActive", isActive)
+            addProperty("syncActiveEmergencies", syncActiveEmergencies)
+        }
+        val request = Request.Builder()
+            .url("$baseUrl/admin/hospitals/$hospitalId")
+            .patch(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        return when (val res = executeRequest(request)) {
+            is NetworkResult.Success -> NetworkResult.Success(res.data.get("message")?.asString ?: "Hospital updated")
+            is NetworkResult.Error -> res
+            is NetworkResult.Loading -> NetworkResult.Loading
+        }
+    }
+
+    suspend fun archiveOrDeleteAdminHospital(hospitalId: String, archiveOnly: Boolean = true): NetworkResult<String> {
+        val suffix = if (archiveOnly) "?archive=true" else ""
+        val request = Request.Builder()
+            .url("$baseUrl/admin/hospitals/$hospitalId$suffix")
+            .delete()
+            .build()
+        return when (val res = executeRequest(request)) {
+            is NetworkResult.Success -> NetworkResult.Success(res.data.get("message")?.asString ?: if (archiveOnly) "Hospital archived" else "Hospital deleted")
+            is NetworkResult.Error -> res
+            is NetworkResult.Loading -> NetworkResult.Loading
+        }
+    }
+
     suspend fun getAdminAuditLogs(): NetworkResult<List<AdminAuditLogItem>> {
         val request = Request.Builder().url("$baseUrl/admin/audit-logs").get().build()
         return when (val res = executeRequest(request)) {

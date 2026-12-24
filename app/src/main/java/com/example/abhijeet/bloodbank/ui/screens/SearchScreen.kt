@@ -3,7 +3,13 @@ package com.example.abhijeet.bloodbank.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -298,9 +304,56 @@ fun SearchScreen() {
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     itemsIndexed(donors, key = { index, d -> if (d.id.isNotBlank()) "${d.id}_$index" else "dn_$index" }) { index, donor ->
+                        val shape = segmentedListShape(index, donors.size)
+                        val haptics = LocalHapticFeedback.current
+                        val hasPhone = donor.mobileNumber.isNotBlank()
+                        val dismissState = rememberSwipeToDismissBoxState(
+                            positionalThreshold = { it * 0.35f },
+                            confirmValueChange = { target ->
+                                if (target == SwipeToDismissBoxValue.StartToEnd && hasPhone) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    try {
+                                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${donor.mobileNumber}"))
+                                        context.startActivity(intent)
+                                    } catch (_: Exception) {}
+                                }
+                                false // Snap back cleanly
+                            }
+                        )
+                        SwipeToDismissBox(
+                            state = dismissState,
+                            enableDismissFromStartToEnd = hasPhone,
+                            enableDismissFromEndToStart = false,
+                            backgroundContent = {
+                                val direction = dismissState.dismissDirection
+                                val iconScale by animateFloatAsState(
+                                    targetValue = if (dismissState.targetValue != SwipeToDismissBoxValue.Settled) 1.08f else 0.92f,
+                                    label = "SearchCallSwipeScale"
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(shape)
+                                        .background(if (direction == SwipeToDismissBoxValue.StartToEnd) StatusAvailable.copy(alpha = 0.16f) else Color.Transparent)
+                                        .padding(horizontal = 20.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    if (direction == SwipeToDismissBoxValue.StartToEnd) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier.scale(iconScale)
+                                        ) {
+                                            Icon(Icons.Outlined.Call, contentDescription = null, tint = StatusAvailable, modifier = Modifier.size(20.dp))
+                                            Text("Call", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = StatusAvailable)
+                                        }
+                                    }
+                                }
+                            }
+                        ) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = segmentedListShape(index, donors.size),
+                            shape = shape,
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             shadowElevation = 0.dp
                         ) {
@@ -363,14 +416,17 @@ fun SearchScreen() {
                                 if (donor.mobileNumber.isNotBlank()) {
                                     IconButton(
                                         onClick = {
-                                            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${donor.mobileNumber}"))
-                                            context.startActivity(intent)
+                                            try {
+                                                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${donor.mobileNumber}"))
+                                                context.startActivity(intent)
+                                            } catch (_: Exception) {}
                                         }
                                     ) {
                                         Icon(Icons.Outlined.Call, contentDescription = "Call Donor", tint = StatusAvailable, modifier = Modifier.size(20.dp))
                                     }
                                 }
                             }
+                        }
                         }
                     }
                 }

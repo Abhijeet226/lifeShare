@@ -1,6 +1,7 @@
 package com.example.abhijeet.bloodbank.ui.screens
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -74,6 +75,35 @@ fun CreateEmergencyScreen(
     var hospitalSearchQuery by remember { mutableStateOf("") }
     var isSubmitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
+    val hasUnsavedDraft = patientName.isNotBlank() || customHospitalName.isNotBlank() || contactDigits.isNotBlank() || selectedHospital != null
+
+    BackHandler(enabled = hasUnsavedDraft && !isSubmitting) {
+        showDiscardDialog = true
+    }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Discard SOS draft?", fontWeight = FontWeight.Bold) },
+            text = { Text("You have unsaved patient details. Leaving now will discard this broadcast.", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardDialog = false
+                    onNavigateBack()
+                }) {
+                    Text("Discard", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardDialog = false }) {
+                    Text("Keep editing")
+                }
+            }
+        )
+    }
 
     LaunchedEffect(Unit) {
         // 1. Fetch Odisha Canonical Cities

@@ -999,12 +999,12 @@ fun EmergencyDetailScreen(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
                                         .clickable { showAllSteps = !showAllSteps }
-                                        .padding(vertical = 6.dp),
+                                        .padding(vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = if (showAllSteps) "Hide steps" else "View all steps",
+                                        text = if (showAllSteps) "Hide steps" else "Steps",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.primary
@@ -1018,12 +1018,92 @@ fun EmergencyDetailScreen(
                                 }
 
                                 AnimatedVisibility(visible = showAllSteps) {
-                                    Column(modifier = Modifier.padding(top = 8.dp)) {
-                                        JourneyStepRow(title = "Request received", subtitle = "Matched with emergency", isCompleted = journeyState.stepNumber >= 1, isActive = journeyState == JourneyState.NOTIFIED || journeyState == JourneyState.VIEWED)
-                                        JourneyStepRow(title = "Emergency accepted", subtitle = "Committed to donate", isCompleted = journeyState.stepNumber >= 2, isActive = journeyState == JourneyState.ACCEPTED)
-                                        JourneyStepRow(title = "In transit to hospital", subtitle = "Live GPS tracking active", isCompleted = journeyState.stepNumber >= 3, isActive = journeyState == JourneyState.TRAVELLING)
-                                        JourneyStepRow(title = "Arrived at hospital", subtitle = "500m geofence verified", isCompleted = journeyState.stepNumber >= 4, isActive = journeyState == JourneyState.ARRIVED)
-                                        JourneyStepRow(title = "Donation certified", subtitle = "Doctor verified & certificate issued", isCompleted = journeyState.stepNumber >= 5, isActive = isCertified)
+                                    val steps = listOf(
+                                        Triple(1, "Request received", journeyState == JourneyState.NOTIFIED || journeyState == JourneyState.VIEWED),
+                                        Triple(2, "Emergency accepted", journeyState == JourneyState.ACCEPTED),
+                                        Triple(3, "In transit to hospital", journeyState == JourneyState.TRAVELLING),
+                                        Triple(4, "Arrived at hospital", journeyState == JourneyState.ARRIVED),
+                                        Triple(5, "Donation certified", isCertified)
+                                    )
+                                    Column(modifier = Modifier.padding(top = 6.dp)) {
+                                        steps.forEachIndexed { idx, (stepNum, label, isActive) ->
+                                            val isDone = journeyState.stepNumber >= stepNum
+                                            val isLast = idx == steps.lastIndex
+                                            val dotColor = when {
+                                                isDone -> barActiveColor
+                                                isActive -> barActiveColor
+                                                else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                                            }
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(28.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier.width(18.dp).fillMaxHeight(),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    if (!isLast) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .width(2.dp)
+                                                                .height(14.dp)
+                                                                .align(Alignment.BottomCenter)
+                                                                .background(
+                                                                    if (journeyState.stepNumber > stepNum) barActiveColor
+                                                                    else MaterialTheme.colorScheme.surfaceContainerHighest
+                                                                )
+                                                        )
+                                                    }
+                                                    if (idx > 0) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .width(2.dp)
+                                                                .height(14.dp)
+                                                                .align(Alignment.TopCenter)
+                                                                .background(
+                                                                    if (journeyState.stepNumber >= stepNum) barActiveColor
+                                                                    else MaterialTheme.colorScheme.surfaceContainerHighest
+                                                                )
+                                                        )
+                                                    }
+                                                    Surface(
+                                                        shape = CircleShape,
+                                                        color = if (isActive && !isCertified) MaterialTheme.colorScheme.surfaceContainerLow else dotColor,
+                                                        border = if (isActive && !isCertified) BorderStroke(2.dp, barActiveColor) else null,
+                                                        modifier = Modifier.size(if (isActive) 10.dp else 8.dp)
+                                                    ) {}
+                                                }
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                                Text(
+                                                    text = label,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = if (isActive) FontWeight.Bold else if (isDone) FontWeight.Medium else FontWeight.Normal,
+                                                    color = when {
+                                                        isActive -> MaterialTheme.colorScheme.onSurface
+                                                        isDone -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+                                                        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                                                    },
+                                                    maxLines = 1,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                if (isActive) {
+                                                    Text(
+                                                        text = "Now",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = barActiveColor
+                                                    )
+                                                } else if (isDone) {
+                                                    Text(
+                                                        text = "Done",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

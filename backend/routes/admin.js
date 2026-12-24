@@ -528,6 +528,9 @@ router.patch('/hospitals/:id', async (req, res) => {
       hospital.verified = !!isVerified;
       hospital.isVerified = !!isVerified;
     }
+    if (req.body.isActive !== undefined) {
+      hospital.isActive = !!req.body.isActive;
+    }
     if (cityId && mongoose.Types.ObjectId.isValid(cityId)) {
       hospital.cityId = cityId;
     }
@@ -545,6 +548,26 @@ router.patch('/hospitals/:id', async (req, res) => {
 
     await hospital.save();
 
+    // Optional: sync updated name/address to active emergencies (never mutates completed certificates)
+    let syncedEmergencies = 0;
+    if (req.body.syncActiveEmergencies === true) {
+      const syncRes = await EmergencyRequest.updateMany(
+        {
+          hospitalId: hospital._id,
+          isFulfilled: false,
+          status: { $nin: ['CANCELLED', 'EXPIRED', 'COMPLETED', 'DONATION_COMPLETED', 'FULFILLED'] }
+        },
+        {
+          $set: {
+            hospital: hospital.name,
+            hospitalName: hospital.name,
+            hospitalAddress: hospital.address
+          }
+        }
+      );
+      syncedEmergencies = syncRes.modifiedCount || 0;
+    }
+
     logAuditEvent({
       actorId: req.currentUser._id,
       actorRole: 'ADMIN',
@@ -553,24 +576,84 @@ router.patch('/hospitals/:id', async (req, res) => {
       entityId: hospital._id,
       metadata: {
         hospitalName: hospital.name,
-        cityId: hospital.cityId
+        cityId: hospital.cityId,
+        isActive: hospital.isActive,
+        syncedEmergencies
       }
     });
 
     res.json({
       success: true,
-      message: 'Hospital updated successfully.',
-      hospital
+      message: syncedEmergencies > 0
+        ? `Hospital updated and synced to ${syncedEmergencies} active emergency request(s).`
+        : 'Hospital updated successfully.',
+      hospital,
+      syncedEmergencies
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
 });
 
-// DELETE /api/admin/hospitals/:id - Safe Hospital Decommissioning & Deletion
+// GET /api/admin/hospitals/:id/impact - Pre-removal impact check
+router.get('/hospitals/:id/impact', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid Hospital ID.' });
+    }
+    const hospital = await Hospital.findById(id);
+    if (!hospital) {
+      return res.status(404).json({ success: false, message: 'Hospital not found.' });
+    }
+
+    const activeEmergencyDocs = await EmergencyRequest.find({
+      hospitalId: id,
+      isFulfilled: false,
+      status: { $nin: ['CANCELLED', 'EXPIRED', 'COMPLETED', 'DONATION_COMPLETED', 'FULFILLED'] }
+    }).select('_id');
+    const activeEmergencyIds = activeEmergencyDocs.map(d => d._id);
+
+    const [respondingDonors, coordinators, historicalDonations] = await Promise.all([
+      activeEmergencyIds.length > 0
+        ? EmergencyResponse.countDocuments({
+            $or: [{ requestId: { $in: activeEmergencyIds } }, { emergencyRequestId: { $in: activeEmergencyIds } }],
+            status: { $in: ['ACCEPTED', 'TRAVELLING', 'ARRIVED'] }
+          })
+        : 0,
+      User.countDocuments({ hospitalId: id, isDeleted: { $ne: true } }),
+      EmergencyRequest.countDocuments({
+        hospitalId: id,
+        $or: [{ isFulfilled: true }, { status: { $in: ['COMPLETED', 'DONATION_COMPLETED', 'FULFILLED'] } }]
+      })
+    ]);
+
+    const activeEmergencies = activeEmergencyIds.length;
+    const canHardDelete = activeEmergencies === 0 && historicalDonations === 0 && coordinators === 0;
+
+    res.json({
+      success: true,
+      hospitalId: id,
+      hospitalName: hospital.name,
+      isActive: hospital.isActive !== false,
+      impact: {
+        activeEmergencies,
+        respondingDonors,
+        coordinators,
+        historicalDonations,
+        canHardDelete
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// DELETE /api/admin/hospitals/:id - Safe Hospital Archive or Deletion
 router.delete('/hospitals/:id', async (req, res) => {
   try {
     const { id } = req.params;
+    const archiveOnly = String(req.query.archive || '').toLowerCase() === 'true';
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({ success: false, message: 'Invalid Hospital ID.' });
     }
@@ -578,6 +661,25 @@ router.delete('/hospitals/:id', async (req, res) => {
     const hospital = await Hospital.findById(id);
     if (!hospital) {
       return res.status(404).json({ success: false, message: 'Hospital not found.' });
+    }
+
+    // Soft-archive mode: preserves active emergencies, coordinators, and past certificates intact
+    if (archiveOnly) {
+      hospital.isActive = false;
+      await hospital.save();
+      logAuditEvent({
+        actorId: req.currentUser._id,
+        actorRole: 'ADMIN',
+        action: 'HOSPITAL_ARCHIVED',
+        entityType: 'Hospital',
+        entityId: id,
+        metadata: { hospitalName: hospital.name }
+      });
+      return res.json({
+        success: true,
+        archived: true,
+        message: `Hospital "${hospital.name}" archived. Existing emergencies and certificates remain intact.`
+      });
     }
 
     // 1. Check for unresolved active emergencies
@@ -588,22 +690,36 @@ router.delete('/hospitals/:id', async (req, res) => {
     });
 
     if (activeEmergencies > 0) {
-      return res.status(400).json({
+      return res.status(409).json({
         success: false,
-        message: `Cannot delete hospital with ${activeEmergencies} active emergency request(s) in progress. Please resolve or close them first.`
+        code: 'HOSPITAL_IN_USE',
+        message: `Cannot delete hospital with ${activeEmergencies} active emergency request(s). Archive it instead to keep active emergencies running safely.`
       });
     }
 
-    // 2. Unassign and reset role for all associated coordinators
+    // 2. Check for historical completed donations/emergencies (protect certificates)
+    const historicalCount = await EmergencyRequest.countDocuments({
+      hospitalId: id,
+      $or: [{ isFulfilled: true }, { status: { $in: ['COMPLETED', 'DONATION_COMPLETED', 'FULFILLED'] } }]
+    });
+    if (historicalCount > 0) {
+      return res.status(409).json({
+        success: false,
+        code: 'HOSPITAL_HAS_HISTORY',
+        message: `Cannot hard-delete hospital with ${historicalCount} past completed emergency/donation record(s). Archive it instead so certificates stay valid.`
+      });
+    }
+
+    // 3. Unassign and reset role for all associated coordinators
     await User.updateMany(
       { hospitalId: id },
       { $set: { hospitalId: null, role: 'DONOR' } }
     );
 
-    // 3. Delete hospital record
+    // 4. Delete hospital record (only reached when zero active or historical dependencies)
     await Hospital.findByIdAndDelete(id);
 
-    // 4. Log audit trail
+    // 5. Log audit trail
     logAuditEvent({
       actorId: req.currentUser._id,
       actorRole: 'ADMIN',
@@ -618,6 +734,7 @@ router.delete('/hospitals/:id', async (req, res) => {
 
     res.json({
       success: true,
+      deleted: true,
       message: `Hospital "${hospital.name}" deleted successfully. Assigned coordinators unlinked.`
     });
   } catch (err) {
