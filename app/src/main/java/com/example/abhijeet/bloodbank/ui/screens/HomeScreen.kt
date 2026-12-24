@@ -129,13 +129,13 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.background,
                 modifier = Modifier.fillMaxWidth().statusBarsPadding()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(56.dp)
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -143,22 +143,23 @@ fun HomeScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             modifier = Modifier.size(34.dp),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = Color.Transparent,
-                            shadowElevation = 1.dp
+                            shadowElevation = 0.dp
                         ) {
                             Image(
                                 painter = androidx.compose.ui.res.painterResource(id = com.example.abhijeet.bloodbank.R.drawable.app_logo),
                                 contentDescription = "LifeShare Logo",
                                 contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
                             )
                         }
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
                                 text = "LifeShare",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
                                 text = "Hi, ${currentUser?.name ?: "Voluntary Donor"}",
@@ -168,12 +169,11 @@ fun HomeScreen(
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { showLeaderboardDialog = true }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Default.Leaderboard, contentDescription = "Leaderboard", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                        IconButton(onClick = { showLeaderboardDialog = true }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Default.Leaderboard, contentDescription = "Leaderboard", tint = MaterialTheme.colorScheme.primary)
                         }
-                        Spacer(modifier = Modifier.width(4.dp))
-                        IconButton(onClick = onNavigateToNotifications, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Default.Notifications, contentDescription = "Notifications", modifier = Modifier.size(20.dp))
+                        IconButton(onClick = onNavigateToNotifications, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Default.Notifications, contentDescription = "Notifications")
                         }
                     }
                 }
@@ -198,7 +198,7 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
                         colors = CardDefaults.cardColors(containerColor = BrandCrimson),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(modifier = Modifier.padding(18.dp)) {
                             Row(
@@ -628,8 +628,8 @@ fun HomeScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -786,69 +786,11 @@ fun HomeScreen(
             }
         }
 
-        // Leaderboard Hall of Fame Dialog
+        // Leaderboard Hall of Fame Sheet (Shared Component)
         if (showLeaderboardDialog) {
-            AlertDialog(
-                onDismissRequest = { showLeaderboardDialog = false },
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = Color(0xFFD4AF37))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Community Hall of Fame", fontWeight = FontWeight.Bold)
-                    }
-                },
-                text = {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (leaderboard.isEmpty()) {
-                            Text("No leaderboard records available yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else {
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                itemsIndexed(leaderboard, key = { index, donor -> if (donor.id.isNotBlank()) "${donor.id}_$index" else "lb_$index" }) { _, donor ->
-                                    Card(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(10.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = if (donor.rank <= 3) Color(0xFFD4AF37) else MaterialTheme.colorScheme.primaryContainer,
-                                                modifier = Modifier.size(32.dp)
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Text(
-                                                        text = "#${donor.rank}",
-                                                        fontWeight = FontWeight.Bold,
-                                                        fontSize = 12.sp,
-                                                        color = if (donor.rank <= 3) Color.Black else MaterialTheme.colorScheme.onPrimaryContainer
-                                                    )
-                                                }
-                                            }
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(donor.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text("${donor.city} • ${donor.bloodGroup}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            }
-                                            Column(horizontalAlignment = Alignment.End) {
-                                                Text("${donor.donationsCount} Donations", fontWeight = FontWeight.Bold, color = BrandCrimson, fontSize = 12.sp, maxLines = 1, softWrap = false)
-                                                Text("${donor.karmaPoints} pts", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { showLeaderboardDialog = false }) { Text("Close") }
-                }
+            com.example.abhijeet.bloodbank.ui.components.HallOfFameBottomSheet(
+                leaderboard = leaderboard,
+                onDismiss = { showLeaderboardDialog = false }
             )
         }
     }

@@ -196,14 +196,14 @@ fun LiveDonorTrackingScreen(
     Scaffold(
         topBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.background,
                 modifier = Modifier.fillMaxWidth().statusBarsPadding()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
-                        .padding(horizontal = 8.dp),
+                        .height(56.dp)
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -211,14 +211,15 @@ fun LiveDonorTrackingScreen(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = onNavigateBack, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(20.dp))
+                        IconButton(onClick = onNavigateBack, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Column(modifier = Modifier.weight(1f, fill = false)) {
                             Text(
                                 text = "Live Donor Radar",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onBackground,
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
@@ -243,8 +244,8 @@ fun LiveDonorTrackingScreen(
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${t.hospitalLat},${t.hospitalLng}")))
                             }
                         }
-                    }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Default.Directions, contentDescription = "External Navigation", tint = BrandCrimson, modifier = Modifier.size(20.dp))
+                    }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.Directions, contentDescription = "External Navigation", tint = BrandCrimson)
                     }
                 }
             }
@@ -291,7 +292,7 @@ fun LiveDonorTrackingScreen(
                     .align(Alignment.TopCenter)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
             ) {
@@ -369,7 +370,7 @@ fun LiveDonorTrackingScreen(
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.95f)),
                     elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 ) {
@@ -462,7 +463,7 @@ fun LiveDonorTrackingScreen(
                             items(track.donors, key = { it.donorId.ifBlank { it.name } }) { donor ->
                                 Card(
                                     shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                                     elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
                                     modifier = Modifier.width(220.dp)
                                 ) {
@@ -550,7 +551,7 @@ fun LiveDonorTrackingScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 4.dp),
                         shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
                     ) {
                     Column(

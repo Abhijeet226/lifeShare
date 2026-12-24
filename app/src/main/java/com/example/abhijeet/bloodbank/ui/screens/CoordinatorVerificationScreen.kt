@@ -146,26 +146,27 @@ fun CoordinatorVerificationScreen(
     Scaffold(
         topBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.background,
                 modifier = Modifier.fillMaxWidth().statusBarsPadding()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
-                        .padding(horizontal = 8.dp),
+                        .height(56.dp)
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onNavigateBack, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(20.dp))
+                        IconButton(onClick = onNavigateBack, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Hospital Desk 2FA Verification",
+                            text = "Hospital Desk Verification",
                             fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                     }
 
@@ -181,11 +182,11 @@ fun CoordinatorVerificationScreen(
                                 setCaptureActivity(com.journeyapps.barcodescanner.CaptureActivity::class.java)
                             }
                             qrScanLauncher.launch(options)
-                        }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", tint = BrandCrimson, modifier = Modifier.size(20.dp))
+                        }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", tint = BrandCrimson)
                         }
-                        IconButton(onClick = { loadPending() }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Refresh", modifier = Modifier.size(20.dp))
+                        IconButton(onClick = { loadPending() }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                         }
                     }
                 }

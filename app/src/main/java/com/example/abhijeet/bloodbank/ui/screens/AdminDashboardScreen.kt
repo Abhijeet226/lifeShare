@@ -101,26 +101,27 @@ fun AdminDashboardScreen(
         topBar = {
             Column {
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
+                    color = MaterialTheme.colorScheme.background,
                     modifier = Modifier.fillMaxWidth().statusBarsPadding()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
-                            .padding(horizontal = 8.dp),
+                            .height(56.dp)
+                            .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = onNavigateBack, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(20.dp))
+                            IconButton(onClick = onNavigateBack, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                             }
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "Enterprise Admin Console",
                                 fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleMedium
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onBackground
                             )
                         }
 
@@ -129,18 +130,18 @@ fun AdminDashboardScreen(
                                 val exportUrl = "${apiRepo.baseUrl}/admin/export/csv"
                                 val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(exportUrl))
                                 context.startActivity(browserIntent)
-                            }, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Default.Download, contentDescription = "Export CSV", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                            }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Default.Download, contentDescription = "Export CSV", tint = MaterialTheme.colorScheme.primary)
                             }
-                            IconButton(onClick = { loadAllData() }, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Default.Refresh, contentDescription = "Refresh", modifier = Modifier.size(20.dp))
+                            IconButton(onClick = { loadAllData() }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                             }
                         }
                     }
                 }
                 ScrollableTabRow(
                     selectedTabIndex = selectedTabIndex,
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.background,
                     contentColor = BrandCrimson,
                     edgePadding = 8.dp
                 ) {

@@ -100,24 +100,25 @@ fun DonationHistoryScreen(
     Scaffold(
         topBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.background,
                 modifier = Modifier.fillMaxWidth().statusBarsPadding()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
-                        .padding(horizontal = 8.dp),
+                        .height(56.dp)
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onNavigateBack, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(20.dp))
+                    IconButton(onClick = onNavigateBack, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "Donation History",
                         fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                 }
             }
@@ -147,13 +148,48 @@ fun DonationHistoryScreen(
                     }
                 }
             } else {
+                val totalDonations = historyList.size
+                val totalUnits = historyList.sumOf { it.unitsDonated.coerceAtLeast(1) }
+                val livesHelped = totalUnits * 3
+
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(vertical = 12.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp)
                 ) {
-                    itemsIndexed(historyList, key = { index, item -> if (item.id.isNotBlank()) "${item.id}_$index" else "dh_$index" }) { _, item ->
+                    // Blush-pink Impact Hero Summary Card
+                    item {
                         Card(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = heroBlushContainerColor()),
+                            border = androidx.compose.foundation.BorderStroke(0.5.dp, heroBlushBorderColor()),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 16.dp, horizontal = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("$totalDonations", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = BrandCrimson)
+                                    Text("Donations", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("$totalUnits", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = BrandCrimson)
+                                    Text("Units Given", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("~$livesHelped", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = StatusAvailable)
+                                    Text("Lives Helped", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+
+                    itemsIndexed(historyList, key = { index, item -> if (item.id.isNotBlank()) "${item.id}_$index" else "dh_$index" }) { index, item ->
+                        Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
@@ -162,37 +198,51 @@ fun DonationHistoryScreen(
                                         onNavigateToCertificate(targetCertId)
                                     }
                                 },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                            shape = segmentedListShape(index, historyList.size),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shadowElevation = 0.dp
                         ) {
                             Row(
-                                modifier = Modifier.padding(16.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Surface(
-                                    modifier = Modifier.size(48.dp),
+                                    modifier = Modifier.size(44.dp),
                                     shape = CircleShape,
                                     color = BrandCrimson
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Text(item.donorBloodGroup, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                        Text(item.donorBloodGroup, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                     }
                                 }
-                                Spacer(modifier = Modifier.width(16.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.LocalHospital, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(item.hospital, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                    }
-                                    Text("Donated: ${item.unitsDonated} Unit • Certified", style = MaterialTheme.typography.bodySmall, color = StatusAvailable)
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = item.hospital,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${item.unitsDonated} ${if (item.unitsDonated == 1) "unit" else "units"} donated • Certified",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = StatusAvailable,
+                                        fontWeight = FontWeight.Medium
+                                    )
                                     val certIdText = item.certificateId.ifBlank { item.id }
                                     if (certIdText.isNotBlank()) {
-                                        Text("Cert: #${certIdText.take(8)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                        Text(
+                                            text = "Cert #${certIdText.take(8)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
                                 }
-                                Icon(Icons.Default.Verified, contentDescription = null, tint = StatusAvailable)
+                                Icon(Icons.Default.Verified, contentDescription = "Verified", tint = StatusAvailable, modifier = Modifier.size(20.dp))
                             }
                         }
                     }
@@ -267,26 +317,27 @@ fun DonationCertificateScreen(
     Scaffold(
         topBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.background,
                 modifier = Modifier.fillMaxWidth().statusBarsPadding()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
-                        .padding(horizontal = 8.dp),
+                        .height(56.dp)
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onNavigateBack, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(20.dp))
+                        IconButton(onClick = onNavigateBack, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "Certified Donation",
                             fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -298,8 +349,8 @@ fun DonationCertificateScreen(
                                 hospital = "Odisha Red Cross Blood Center"
                             )
                             printA4Certificate(context, cert, qrBitmap)
-                        }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Default.Print, contentDescription = "Print PDF", tint = BrandCrimson, modifier = Modifier.size(20.dp))
+                        }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Default.Print, contentDescription = "Print PDF", tint = BrandCrimson)
                         }
                         IconButton(onClick = {
                             val cert = certificate ?: DonationCertificate(
@@ -309,8 +360,8 @@ fun DonationCertificateScreen(
                                 hospital = "Odisha Red Cross Blood Center"
                             )
                             shareCertificateImage(context, cert, qrBitmap)
-                        }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Default.Share, contentDescription = "Share Image", tint = BrandCrimson, modifier = Modifier.size(20.dp))
+                        }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Default.Share, contentDescription = "Share Image", tint = BrandCrimson)
                         }
                     }
                 }
@@ -336,10 +387,10 @@ fun DonationCertificateScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(2.dp, Color(0xFFD4AF37), RoundedCornerShape(20.dp)),
+                        .border(1.5.dp, Color(0xFFD4AF37), RoundedCornerShape(20.dp)),
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                    colors = CardDefaults.cardColors(containerColor = heroBlushContainerColor()),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(20.dp).fillMaxWidth(),

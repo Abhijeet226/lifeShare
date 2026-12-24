@@ -144,24 +144,25 @@ fun ProfileScreen(
     Scaffold(
         topBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.background,
                 modifier = Modifier.fillMaxWidth().statusBarsPadding()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
-                        .padding(horizontal = 16.dp),
+                        .height(56.dp)
+                        .padding(horizontal = 20.dp, vertical = 0.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = "Donor Profile",
                         fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
                     )
-                    IconButton(onClick = onNavigateToSettings, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings", modifier = Modifier.size(20.dp))
+                    IconButton(onClick = onNavigateToSettings, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.Settings, contentDescription = "Settings")
                     }
                 }
             }
@@ -176,12 +177,13 @@ fun ProfileScreen(
                 .padding(top = 2.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Digital Donor Identity Card
+            // Digital Donor Identity Card (Soft blush-pink hero)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                colors = CardDefaults.cardColors(containerColor = heroBlushContainerColor()),
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, heroBlushBorderColor()),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Row(
@@ -300,8 +302,8 @@ fun ProfileScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -378,8 +380,8 @@ fun ProfileScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -453,8 +455,8 @@ fun ProfileScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),
@@ -642,88 +644,52 @@ fun ProfileScreen(
                 }
             }
 
-            // Quick Actions Menu Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column {
-                    ProfileMenuRow(
-                        icon = Icons.Default.Person,
-                        title = "Personal Information",
-                        subtitle = "Edit name, blood group, canonical city & phone",
-                        onClick = onNavigateToUpdateProfile
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
-                    if (user?.isAdmin == true) {
+            // Quick Actions Menu (Gmail/Pixel Segmented Rows)
+            val menuItems = buildList<Triple<androidx.compose.ui.graphics.vector.ImageVector, Pair<String, String>, () -> Unit>> {
+                add(Triple(Icons.Default.Person, "Personal Information" to "Edit name, blood group, canonical city & phone", onNavigateToUpdateProfile))
+                if (user?.isAdmin == true) {
+                    add(Triple(Icons.Default.AdminPanelSettings, "Admin Console" to "KPI metrics, user permissions & audit logs", onNavigateToAdmin))
+                }
+                if (user?.isCoordinator == true || user?.isAdmin == true) {
+                    add(Triple(Icons.Default.VerifiedUser, "Hospital Desk 2FA Verification" to "Scan donor passes & certify units at counter", onNavigateToCoordinator))
+                }
+                add(Triple(Icons.Default.History, "Donation History & Certificates" to "View tamper-proof certificates & QR receipts", onNavigateToHistory))
+                add(Triple(Icons.Default.LocalHospital, "Nearby Blood Banks & Centers" to "Explore verified blood banks & inventory across Odisha") { showBloodBanksDialog = true })
+                add(Triple(Icons.Default.Settings, "Settings & Privacy" to "Password, biometrics, live GPS & dynamic theme", onNavigateToSettings))
+                add(Triple(Icons.Default.Feedback, "Feedback & Suggestions" to "Help us improve voluntary blood reach", onNavigateToFeedback))
+                add(Triple(Icons.Default.Info, "About LifeShare" to "v${com.example.abhijeet.bloodbank.BuildConfig.VERSION_NAME} (Build ${com.example.abhijeet.bloodbank.BuildConfig.VERSION_CODE})", onNavigateToAbout))
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                menuItems.forEachIndexed { idx, (icon, texts, onClick) ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = segmentedListShape(idx, menuItems.size),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shadowElevation = 0.dp
+                    ) {
                         ProfileMenuRow(
-                            icon = Icons.Default.AdminPanelSettings,
-                            title = "Admin Console",
-                            subtitle = "KPI metrics, user permissions & audit logs",
-                            onClick = onNavigateToAdmin
+                            icon = icon,
+                            title = texts.first,
+                            subtitle = texts.second,
+                            onClick = onClick
                         )
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
                     }
-                    if (user?.isCoordinator == true || user?.isAdmin == true) {
-                        ProfileMenuRow(
-                            icon = Icons.Default.VerifiedUser,
-                            title = "Hospital Desk 2FA Verification",
-                            subtitle = "Scan donor passes & certify units at counter",
-                            onClick = onNavigateToCoordinator
-                        )
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
-                    }
-                    ProfileMenuRow(
-                        icon = Icons.Default.History,
-                        title = "Donation History & Certificates",
-                        subtitle = "View tamper-proof certificates & QR receipts",
-                        onClick = onNavigateToHistory
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
-                    ProfileMenuRow(
-                        icon = Icons.Default.LocalHospital,
-                        title = "Nearby Blood Banks & Centers",
-                        subtitle = "Explore verified blood banks & inventory across Odisha",
-                        onClick = { showBloodBanksDialog = true }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
-                    ProfileMenuRow(
-                        icon = Icons.Default.Settings,
-                        title = "Settings & Privacy",
-                        subtitle = "Password, biometrics, live GPS & dynamic theme",
-                        onClick = onNavigateToSettings
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
-                    ProfileMenuRow(
-                        icon = Icons.Default.Feedback,
-                        title = "Feedback & Suggestions",
-                        subtitle = "Help us improve voluntary blood reach",
-                        onClick = onNavigateToFeedback
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
-                    ProfileMenuRow(
-                        icon = Icons.Default.Info,
-                        title = "About LifeShare",
-                        subtitle = "Version 3.0 (Compose Edition)",
-                        onClick = onNavigateToAbout
-                    )
                 }
             }
 
-            // Logout Action
-            Button(
+            // Subtle destructive Sign Out
+            TextButton(
                 onClick = {
                     dataManager.clearSession()
                     onLogout()
                 },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
             ) {
                 Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Sign Out", fontWeight = FontWeight.Bold)
+                Text("Sign Out", fontWeight = FontWeight.SemiBold)
             }
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -733,8 +699,9 @@ fun ProfileScreen(
         if (showQrZoomDialog && qrBitmap != null) {
             Dialog(onDismissRequest = { showQrZoomDialog = false }) {
                 Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     modifier = Modifier.fillMaxWidth().padding(16.dp)
                 ) {
                     Column(
@@ -786,80 +753,12 @@ fun ProfileScreen(
             }
         }
 
-        // Community Hall of Fame Dialog / Modal (Clean & Cohesive)
+        // Community Hall of Fame Sheet (Shared Component)
         if (showHallOfFameSheet) {
-            Dialog(onDismissRequest = { showHallOfFameSheet = false }) {
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth().padding(8.dp)
-                ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = Color(0xFFD4AF37))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Community Hall of Fame", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                        }
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        if (leaderboard.isEmpty()) {
-                            Text("Loading leaderboard records...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                leaderboard.forEach { d ->
-                                    Card(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), RoundedCornerShape(12.dp)),
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(10.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = if (d.rank <= 3) Color(0xFFD4AF37) else MaterialTheme.colorScheme.primaryContainer,
-                                                modifier = Modifier.size(32.dp)
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Text(
-                                                        text = "#${d.rank}",
-                                                        fontWeight = FontWeight.Bold,
-                                                        fontSize = 12.sp,
-                                                        color = if (d.rank <= 3) Color.Black else MaterialTheme.colorScheme.onPrimaryContainer
-                                                    )
-                                                }
-                                            }
-                                            Spacer(modifier = Modifier.width(10.dp))
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(d.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text("${d.city} • ${d.bloodGroup}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            }
-                                            Column(horizontalAlignment = Alignment.End) {
-                                                Text("${d.donationsCount} Donations", fontWeight = FontWeight.Bold, color = BrandCrimson, fontSize = 11.sp)
-                                                Text("${d.karmaPoints} pts", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-                        TextButton(
-                            onClick = { showHallOfFameSheet = false },
-                            modifier = Modifier.align(Alignment.End)
-                        ) {
-                            Text("Close", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
+            com.example.abhijeet.bloodbank.ui.components.HallOfFameBottomSheet(
+                leaderboard = leaderboard,
+                onDismiss = { showHallOfFameSheet = false }
+            )
         }
 
         // Odisha Blood Banks Directory Dialog
@@ -951,6 +850,7 @@ fun ProfileMenuRow(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BloodBanksDirectoryDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -977,149 +877,254 @@ fun BloodBanksDirectoryDialog(onDismiss: () -> Unit) {
         fetchBloodBanks()
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Card(
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier.fillMaxWidth().padding(4.dp)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = heroBlushContainerColor(),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, heroBlushBorderColor()),
+                    modifier = Modifier.size(44.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.LocalHospital, contentDescription = null, tint = BrandCrimson)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Odisha Blood Banks", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.LocalHospital, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(22.dp))
                     }
                 }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Odisha Blood Banks",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "Verified centers & live unit availability",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
 
-                Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-                OutlinedTextField(
-                    value = cityQuery,
-                    onValueChange = {
-                        cityQuery = it
-                        fetchBloodBanks()
-                    },
-                    placeholder = { Text("Filter by City / District") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    singleLine = true,
+            // Gmail-style search pill
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shadowElevation = 0.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = "Search",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = cityQuery,
+                        onValueChange = {
+                            cityQuery = it
+                            fetchBloodBanks()
+                        },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.weight(1f),
+                        decorationBox = { inner ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (cityQuery.isEmpty()) {
+                                    Text(
+                                        text = "Search city or district",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                inner()
+                            }
+                        }
+                    )
+                    if (cityQuery.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                cityQuery = ""
+                                fetchBloodBanks()
+                            },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (isLoading) {
+                Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = BrandCrimson)
+                }
+            } else if (bloodBanks.isEmpty()) {
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                if (isLoading) {
-                    Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = BrandCrimson)
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shadowElevation = 0.dp
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = if (cityQuery.isBlank()) "No blood banks available right now." else "No blood banks found for \"$cityQuery\"",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                            textAlign = TextAlign.Center
+                        )
                     }
-                } else if (bloodBanks.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
-                        Text("No Blood Banks Found for \"$cityQuery\"", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        itemsIndexed(bloodBanks, key = { index, b -> if (b.id.isNotBlank()) "${b.id}_$index" else "bb_$index" }) { _, bank ->
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), RoundedCornerShape(14.dp)),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.Top
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    itemsIndexed(bloodBanks, key = { index, b -> if (b.id.isNotBlank()) "${b.id}_$index" else "bb_$index" }) { index, bank ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = segmentedListShape(index, bloodBanks.size),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shadowElevation = 0.dp
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(bank.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text("${bank.city}, Odisha • ${bank.type}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(bank.address, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            text = bank.name,
+                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${bank.city}, Odisha • ${bank.type}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (bank.address.isNotBlank()) {
+                                            Text(
+                                                text = bank.address,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
                                         }
+                                    }
 
-                                        Row {
-                                            if (bank.contactNumber.isNotBlank()) {
-                                                IconButton(
-                                                    onClick = {
-                                                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${bank.contactNumber}"))
-                                                        context.startActivity(intent)
-                                                    },
-                                                    modifier = Modifier.size(36.dp)
-                                                ) {
-                                                    Icon(Icons.Default.Call, contentDescription = "Call", tint = StatusAvailable, modifier = Modifier.size(20.dp))
-                                                }
-                                            }
+                                    Row {
+                                        if (bank.contactNumber.isNotBlank()) {
                                             IconButton(
                                                 onClick = {
-                                                    val mapUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=${Uri.encode("${bank.name}, ${bank.city}")}")
-                                                    context.startActivity(Intent(Intent.ACTION_VIEW, mapUri))
+                                                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${bank.contactNumber}"))
+                                                    context.startActivity(intent)
                                                 },
-                                                modifier = Modifier.size(36.dp)
+                                                modifier = Modifier.size(40.dp)
                                             ) {
-                                                Icon(Icons.Default.Directions, contentDescription = "Navigate", tint = BrandCrimson, modifier = Modifier.size(20.dp))
+                                                Icon(Icons.Outlined.Call, contentDescription = "Call", tint = StatusAvailable, modifier = Modifier.size(20.dp))
                                             }
                                         }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(8.dp))
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = BrandCrimsonContainer.copy(alpha = 0.6f)
+                                        IconButton(
+                                            onClick = {
+                                                val mapUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=${Uri.encode("${bank.name}, ${bank.city}")}")
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, mapUri))
+                                            },
+                                            modifier = Modifier.size(40.dp)
                                         ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(Icons.Default.WaterDrop, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(14.dp))
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Text(
-                                                    text = "${bank.availableUnits} Units Available",
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = BrandOnCrimsonContainer
-                                                )
-                                            }
+                                            Icon(Icons.Default.Directions, contentDescription = "Navigate", tint = BrandCrimson, modifier = Modifier.size(20.dp))
                                         }
-
-                                        Text(
-                                            text = bank.timings,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
                                     }
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = heroBlushContainerColor(),
+                                        border = androidx.compose.foundation.BorderStroke(0.5.dp, heroBlushBorderColor())
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(Icons.Default.WaterDrop, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(13.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "${bank.availableUnits} Units Available",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = BrandCrimson
+                                            )
+                                        }
+                                    }
+
+                                    Text(
+                                        text = bank.timings,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                         }
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(10.dp))
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth().height(42.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
-                ) {
-                    Text("Close", fontWeight = FontWeight.Bold, color = Color.White)
-                }
+            Spacer(modifier = Modifier.height(14.dp))
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+            ) {
+                Text("Close", fontWeight = FontWeight.SemiBold)
             }
         }
     }
