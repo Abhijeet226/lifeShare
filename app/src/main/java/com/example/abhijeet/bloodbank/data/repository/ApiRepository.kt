@@ -637,6 +637,24 @@ class ApiRepository private constructor() {
     // EMERGENCY SOS & TRACKING
     // ==========================================
 
+    private fun normalizeEmergency(raw: EmergencyRequest): EmergencyRequest {
+        @Suppress("USELESS_ELVIS")
+        return raw.copy(
+            id = raw.id ?: "",
+            patientName = raw.patientName ?: "Patient in Need",
+            hospital = raw.hospital ?: "Hospital",
+            hospitalAddress = raw.hospitalAddress ?: "",
+            bloodGroup = raw.bloodGroup ?: "O+",
+            urgency = raw.urgency ?: "URGENT",
+            status = raw.status ?: "SEARCHING",
+            contactNumber = raw.contactNumber ?: "",
+            postedBy = raw.postedBy ?: "",
+            city = raw.city ?: "Odisha",
+            createdAt = raw.createdAt ?: "",
+            timeAgo = raw.timeAgo ?: "Just now"
+        )
+    }
+
     suspend fun getEmergencies(city: String? = null, bloodGroup: String? = null): NetworkResult<List<EmergencyRequest>> {
         val urlBuilder = "$baseUrl/emergencies/list".toHttpUrlOrNull()?.newBuilder() ?: return NetworkResult.Error("Invalid URL")
         if (!city.isNullOrBlank()) urlBuilder.addQueryParameter("city", city)
@@ -654,7 +672,11 @@ class ApiRepository private constructor() {
                     else -> null
                 }
                 arr?.forEach { elem ->
-                    if (elem.isJsonObject) list.add(gson.fromJson(elem, EmergencyRequest::class.java))
+                    if (elem.isJsonObject) {
+                        try {
+                            list.add(normalizeEmergency(gson.fromJson(elem, EmergencyRequest::class.java)))
+                        } catch (_: Exception) {}
+                    }
                 }
                 if (city.isNullOrBlank() && bloodGroup.isNullOrBlank()) {
                     cachedEmergencies = list
@@ -688,7 +710,11 @@ class ApiRepository private constructor() {
                     else -> null
                 }
                 arr?.forEach { elem ->
-                    if (elem.isJsonObject) list.add(gson.fromJson(elem, EmergencyRequest::class.java))
+                    if (elem.isJsonObject) {
+                        try {
+                            list.add(normalizeEmergency(gson.fromJson(elem, EmergencyRequest::class.java)))
+                        } catch (_: Exception) {}
+                    }
                 }
                 NetworkResult.Success(list)
             }
@@ -702,9 +728,14 @@ class ApiRepository private constructor() {
         return when (val res = executeRequest(request)) {
             is NetworkResult.Success -> {
                 val json = res.data
-                val emergency = if (json.has("emergency") && json.get("emergency").isJsonObject) {
-                    gson.fromJson(json.getAsJsonObject("emergency"), EmergencyRequest::class.java)
+                val rawEmergency = if (json.has("emergency") && json.get("emergency").isJsonObject) {
+                    try {
+                        gson.fromJson(json.getAsJsonObject("emergency"), EmergencyRequest::class.java)
+                    } catch (_: Exception) {
+                        null
+                    }
                 } else null
+                val emergency = rawEmergency?.let { normalizeEmergency(it) }
 
                 val myJourney = if (json.has("myJourney") && json.get("myJourney").isJsonObject) {
                     gson.fromJson(json.getAsJsonObject("myJourney"), DonorJourneyInfo::class.java)
@@ -851,7 +882,11 @@ class ApiRepository private constructor() {
                 val donors = mutableListOf<DonorTrackInfo>()
                 if (body.has("donors") && body.get("donors").isJsonArray) {
                     body.getAsJsonArray("donors").forEach { el ->
-                        if (el.isJsonObject) donors.add(gson.fromJson(el, DonorTrackInfo::class.java))
+                        if (el.isJsonObject) {
+                            try {
+                                donors.add(gson.fromJson(el, DonorTrackInfo::class.java))
+                            } catch (_: Exception) {}
+                        }
                     }
                 }
                 var hospLat = 20.2289

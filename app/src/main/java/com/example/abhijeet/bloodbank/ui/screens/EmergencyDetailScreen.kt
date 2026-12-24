@@ -77,6 +77,7 @@ fun EmergencyDetailScreen(
     val currentUser = remember { dataManager.getCurrentUser() }
 
     var detailResponse by remember { mutableStateOf<EmergencyDetailResponse?>(null) }
+    var unavailableMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var isActionLoading by remember { mutableStateOf(false) }
     var showCancelDialog by remember { mutableStateOf(false) }
@@ -85,12 +86,22 @@ fun EmergencyDetailScreen(
         coroutineScope.launch {
             when (val res = apiRepo.getEmergencyDetail(emergencyId)) {
                 is NetworkResult.Success -> {
-                    detailResponse = res.data
+                    if (res.data.emergency == null) {
+                        detailResponse = null
+                        unavailableMessage = "This emergency post is no longer present."
+                    } else {
+                        detailResponse = res.data
+                        unavailableMessage = null
+                    }
                     isLoading = false
                 }
                 is NetworkResult.Error -> {
                     isLoading = false
-                    Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                    if (detailResponse?.emergency == null) {
+                        unavailableMessage = res.message.ifBlank {
+                            "This emergency post is no longer present."
+                        }
+                    }
                 }
                 is NetworkResult.Loading -> {}
             }
@@ -199,9 +210,13 @@ fun EmergencyDetailScreen(
         }
         try {
             context.startActivity(mapIntent)
-        } catch (e: Exception) {
-            val webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng")
-            context.startActivity(Intent(Intent.ACTION_VIEW, webUri))
+        } catch (_: Exception) {
+            try {
+                val webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng")
+                context.startActivity(Intent(Intent.ACTION_VIEW, webUri))
+            } catch (_: Exception) {
+                Toast.makeText(context, "No maps app available", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -220,6 +235,7 @@ fun EmergencyDetailScreen(
     LaunchedEffect(emergencyId) {
         checkGeofenceProximity()
         while (true) {
+            if (unavailableMessage != null) break
             loadDetail()
             kotlinx.coroutines.delay(5000L)
         }
@@ -265,7 +281,7 @@ fun EmergencyDetailScreen(
             Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = BrandCrimson)
             }
-        } else if (detailResponse?.emergency == null) {
+        } else if (detailResponse?.emergency == null || unavailableMessage != null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -273,24 +289,33 @@ fun EmergencyDetailScreen(
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shadowElevation = 0.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(24.dp),
+                        modifier = Modifier.padding(28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Outlined.Info, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(48.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = BrandCrimson.copy(alpha = 0.12f),
+                            modifier = Modifier.size(64.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Outlined.EventBusy, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(32.dp))
+                            }
+                        }
                         Text(
-                            text = "Emergency Request Unavailable",
+                            text = "Post No Longer Available",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = "This blood requirement may have been completed, resolved, or removed by the requester.",
+                            text = unavailableMessage ?: "This emergency post is no longer present. It may have been fulfilled, cancelled, or removed.",
                             style = MaterialTheme.typography.bodySmall,
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -301,13 +326,13 @@ fun EmergencyDetailScreen(
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
                         ) {
-                            Text("Back to Emergencies")
+                            Text("Back to SOS Feed", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             }
         } else {
-            val emergency = detailResponse!!.emergency!!
+            val emergency = detailResponse?.emergency ?: return@Scaffold
             val journey = detailResponse?.myJourney
             val isRequester = detailResponse?.isRequester == true
             val isCoordinator = currentUser?.isCoordinator == true || currentUser?.isAdmin == true
@@ -570,11 +595,12 @@ fun EmergencyDetailScreen(
                 if (journeyState == JourneyState.ARRIVED && !journey?.handshakeCode.isNullOrBlank()) {
                     item {
                         val distMeters = remember(userCurrentLocation, emergency.hospitalLatitude, emergency.hospitalLongitude) {
-                        if (userCurrentLocation != null) {
+                        val loc = userCurrentLocation
+                        if (loc != null) {
                             val results = FloatArray(1)
                             Location.distanceBetween(
-                                userCurrentLocation!!.first,
-                                userCurrentLocation!!.second,
+                                loc.first,
+                                loc.second,
                                 emergency.hospitalLatitude,
                                 emergency.hospitalLongitude,
                                 results
@@ -679,7 +705,7 @@ fun EmergencyDetailScreen(
                                         shadowElevation = 0.dp
                                     ) {
                                         Text(
-                                            text = journey!!.handshakeCode!!,
+                                            text = journey?.handshakeCode.orEmpty(),
                                             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                                             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold),
                                             color = BrandCrimson,
@@ -931,7 +957,7 @@ fun EmergencyDetailScreen(
                                                     Text(d.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
                                                     val statusColor = when (d.journeyStatus.uppercase()) {
                                                         "ARRIVED" -> StatusAvailable
-                                                        "TRAVELLING" -> Color(0xFF1976D2)
+                                                        "TRAVELLING" -> MaterialTheme.colorScheme.primary
                                                         "COMPLETED", "DONATED" -> StatusAvailable
                                                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                                                     }

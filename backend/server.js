@@ -105,9 +105,30 @@ app.use((req, res) => {
   });
 });
 
-// Global Error Handler Middleware
+// Global Error Handler Middleware (prevents CastError / ValidationError / malformed JSON from leaking 500s)
 app.use((err, req, res, next) => {
   console.error('Unhandled API Error:', err);
+  if (err && err.name === 'CastError') {
+    return res.status(400).json({
+      success: false,
+      code: 'INVALID_ID',
+      message: `Invalid identifier for ${err.path || 'resource'}.`
+    });
+  }
+  if (err && err.name === 'ValidationError') {
+    return res.status(400).json({
+      success: false,
+      code: 'VALIDATION_ERROR',
+      message: err.message || 'Validation failed.'
+    });
+  }
+  if (err && (err.type === 'entity.parse.failed' || (err instanceof SyntaxError && err.status === 400))) {
+    return res.status(400).json({
+      success: false,
+      code: 'INVALID_JSON',
+      message: 'Malformed JSON request body.'
+    });
+  }
   res.status(err.status || 500).json({
     success: false,
     message: err.message || 'Internal server error occurred'

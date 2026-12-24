@@ -226,12 +226,13 @@ router.get('/list', async (req, res) => {
       .populate('cityId', 'name stateName location')
       .sort({ createdAt: -1 });
 
-    // Exclude any requests created by suspended, blocked, or deleted users, or flagged as fraud
+    // Exclude orphaned (null/deleted/suspended/blocked requester) or fraud requests
     const activeRequests = requests.filter((r) => {
-      if (r.requester) {
-        if (['SUSPENDED', 'BLOCKED'].includes(r.requester.accountStatus) || r.requester.isDeleted) {
-          return false;
-        }
+      if (!r.requester) {
+        return false;
+      }
+      if (['SUSPENDED', 'BLOCKED'].includes(r.requester.accountStatus) || r.requester.isDeleted) {
+        return false;
       }
       if (r.patientName && /fraud/i.test(r.patientName)) {
         return false;
@@ -242,6 +243,10 @@ router.get('/list', async (req, res) => {
     const formattedRequests = activeRequests.map((r) => {
       const obj = r.toObject ? r.toObject() : { ...r };
       obj.statusDisplay = getEmergencyStatusDisplay(r.status, r.unitsFulfilled || 0, r.unitsRequired || 1);
+      obj.city = obj.city || (r.cityId && r.cityId.name) || 'Odisha';
+      obj.hospital = obj.hospital || obj.hospitalName || 'Hospital';
+      obj.hospitalAddress = obj.hospitalAddress || '';
+      obj.postedBy = obj.postedBy || '';
       return obj;
     });
 
@@ -316,9 +321,24 @@ router.get('/:id', optionalToken, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid Emergency ID' });
     }
 
-    const emergency = await EmergencyRequest.findById(id).populate('cityId', 'name stateName location');
+    const emergency = await EmergencyRequest.findById(id)
+      .populate('requester', 'accountStatus isDeleted')
+      .populate('cityId', 'name stateName location');
     if (!emergency) {
-      return res.status(404).json({ success: false, message: 'Emergency request not found' });
+      return res.status(404).json({
+        success: false,
+        code: 'POST_UNAVAILABLE',
+        message: 'This emergency post is no longer present.'
+      });
+    }
+
+    // Handle orphaned or deactivated-requester emergencies gracefully (no 500s / crashes)
+    if (!emergency.requester || emergency.requester.isDeleted || ['SUSPENDED', 'BLOCKED'].includes(emergency.requester.accountStatus)) {
+      return res.status(410).json({
+        success: false,
+        code: 'POST_UNAVAILABLE',
+        message: 'This emergency post is no longer available because the requester account was removed or deactivated.'
+      });
     }
 
     // Fetch all responses with populated donor public fields
@@ -383,6 +403,21 @@ router.get('/:id', optionalToken, async (req, res) => {
 
     const emergencyObj = emergency.toObject ? emergency.toObject() : { ...emergency };
     emergencyObj.statusDisplay = getEmergencyStatusDisplay(emergency.status, emergency.unitsFulfilled || 0, requiredUnits);
+    emergencyObj.city = emergencyObj.city || (emergency.cityId && emergency.cityId.name) || 'Odisha';
+    emergencyObj.hospital = emergencyObj.hospital || emergencyObj.hospitalName || 'Hospital';
+    emergencyObj.hospitalAddress = emergencyObj.hospitalAddress || '';
+    emergencyObj.postedBy = emergencyObj.postedBy || '';
+    emergencyObj.patientName = emergencyObj.patientName || 'Patient in Need';
+    emergencyObj.urgency = emergencyObj.urgency || 'URGENT';
+    if (emergencyObj.hospitalLocation && Array.isArray(emergencyObj.hospitalLocation.coordinates) && emergencyObj.hospitalLocation.coordinates.length === 2) {
+      emergencyObj.hospitalLongitude = Number(emergencyObj.hospitalLocation.coordinates[0]) || 85.7770;
+      emergencyObj.hospitalLatitude = Number(emergencyObj.hospitalLocation.coordinates[1]) || 20.2289;
+    } else {
+      emergencyObj.hospitalLatitude = emergencyObj.hospitalLatitude || 20.2289;
+      emergencyObj.hospitalLongitude = emergencyObj.hospitalLongitude || 85.7770;
+    }
+    // Never leak populated requester object shape into Android string/id fields
+    emergencyObj.requester = emergency.requester && emergency.requester._id ? emergency.requester._id : emergency.requester;
 
     res.json({
       success: true,
@@ -412,9 +447,24 @@ router.get('/:id/tracking', authenticateToken, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid Emergency ID' });
     }
 
-    const emergency = await EmergencyRequest.findById(id).populate('cityId', 'name stateName location');
+    const emergency = await EmergencyRequest.findById(id)
+      .populate('requester', 'accountStatus isDeleted')
+      .populate('cityId', 'name stateName location');
     if (!emergency) {
-      return res.status(404).json({ success: false, message: 'Emergency request not found' });
+      return res.status(404).json({
+        success: false,
+        code: 'POST_UNAVAILABLE',
+        message: 'This emergency post is no longer present.'
+      });
+    }
+
+    // Handle orphaned or deactivated-requester emergencies gracefully (no 500s / crashes)
+    if (!emergency.requester || emergency.requester.isDeleted || ['SUSPENDED', 'BLOCKED'].includes(emergency.requester.accountStatus)) {
+      return res.status(410).json({
+        success: false,
+        code: 'POST_UNAVAILABLE',
+        message: 'This emergency post is no longer available because the requester account was removed or deactivated.'
+      });
     }
 
     const responses = await EmergencyResponse.find({
@@ -525,10 +575,26 @@ const handleEmergencyJourneyAction = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Donor account not found' });
     }
 
-    if (donor.accountStatus === 'SUSPENDED' || donor.accountStatus === 'BLOCKED') {
+    if (donor.accountStatus === 'SUSPENDED' || donor.accountStatus === 'BLOCKED' || donor.isDeleted) {
       return res.status(403).json({
         success: false,
-        message: `Account is ${donor.accountStatus.toLowerCase()}. Cannot respond to emergencies.`
+        message: `Account is ${(donor.accountStatus || 'inactive').toLowerCase()}. Cannot respond to emergencies.`
+      });
+    }
+
+    // Guard against responding to cancelled, fulfilled, or orphaned emergencies
+    if (['CANCELLED', 'EXPIRED', 'COMPLETED', 'FULFILLED', 'DONATION_COMPLETED'].includes(emergency.status)) {
+      return res.status(409).json({
+        success: false,
+        code: 'EMERGENCY_CLOSED',
+        message: 'This emergency request is no longer active.'
+      });
+    }
+    if (!emergency.requester) {
+      return res.status(410).json({
+        success: false,
+        code: 'POST_UNAVAILABLE',
+        message: 'This emergency post is no longer available.'
       });
     }
 

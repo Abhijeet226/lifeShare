@@ -346,11 +346,11 @@ fun HomeScreen(
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = Color(0xFF1976D2).copy(alpha = 0.12f),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                                     modifier = Modifier.size(40.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.LocationCity, contentDescription = null, tint = Color(0xFF1976D2), modifier = Modifier.size(20.dp))
+                                        Icon(Icons.Default.LocationCity, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                                     }
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
@@ -362,7 +362,7 @@ fun HomeScreen(
                                             fontSize = 17.sp,
                                             fontFeatureSettings = "tnum"
                                         ),
-                                        color = Color(0xFF1976D2)
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = "Districts",
@@ -522,12 +522,13 @@ fun HomeScreen(
                         }
                     }
                 } else {
-                    itemsIndexed(camps, key = { index, camp -> if (camp.id.isNotBlank()) "${camp.id}_$index" else "camp_$index" }) { _, camp ->
-                        Card(
+                    itemsIndexed(camps, key = { index, camp -> if (camp.id.isNotBlank()) "${camp.id}_$index" else "camp_$index" }) { index, camp ->
+                        val shape = segmentedListShape(index, camps.size)
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                            shape = shape,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shadowElevation = 0.dp
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Row(
@@ -535,17 +536,32 @@ fun HomeScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(modifier = Modifier.weight(1f, fill = false)) {
-                                        Text(camp.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Outlined.Campaign,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(camp.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text("By ${camp.organizerName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = if (camp.isUserRsvped) StatusAvailable.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant
+                                        color = if (camp.isUserRsvped) StatusAvailable.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh
                                     ) {
                                         Text(
-                                            text = if (camp.isUserRsvped) "Attending" else "${camp.rsvpCount} Attending",
+                                            text = if (camp.isUserRsvped) "Attending" else "${camp.rsvpCount} Going",
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                             color = if (camp.isUserRsvped) StatusAvailable else MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontWeight = FontWeight.Bold,
@@ -556,43 +572,58 @@ fun HomeScreen(
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.height(8.dp))
+                                Spacer(modifier = Modifier.height(10.dp))
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("${camp.venueAddress}, ${camp.cityName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        "${camp.venueAddress}, ${camp.cityName}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
 
                                 Spacer(modifier = Modifier.height(12.dp))
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    OutlinedButton(
+                                    FilledTonalButton(
                                         onClick = {
-                                            val geoUri = Uri.parse("geo:${camp.latitude},${camp.longitude}?q=${Uri.encode(camp.venueAddress)}")
-                                            val mapIntent = Intent(Intent.ACTION_VIEW, geoUri)
-                                            context.startActivity(mapIntent)
+                                            try {
+                                                val geoUri = Uri.parse("geo:${camp.latitude},${camp.longitude}?q=${Uri.encode(camp.venueAddress)}")
+                                                val mapIntent = Intent(Intent.ACTION_VIEW, geoUri)
+                                                context.startActivity(mapIntent)
+                                            } catch (_: Exception) {
+                                                try {
+                                                    val webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=${camp.latitude},${camp.longitude}")
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, webUri))
+                                                } catch (_: Exception) {}
+                                            }
                                         },
                                         shape = RoundedCornerShape(12.dp),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier.height(38.dp)
                                     ) {
                                         Icon(Icons.Default.Directions, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Directions", fontSize = 12.sp)
+                                        Text("Directions", fontSize = 12.sp, maxLines = 1, softWrap = false)
                                     }
 
                                     Button(
                                         onClick = { toggleRsvp(camp.id) },
                                         shape = RoundedCornerShape(12.dp),
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (camp.isUserRsvped) MaterialTheme.colorScheme.surfaceVariant else BrandCrimson,
-                                            contentColor = if (camp.isUserRsvped) MaterialTheme.colorScheme.onSurfaceVariant else Color.White
+                                            containerColor = if (camp.isUserRsvped) MaterialTheme.colorScheme.surfaceContainerHigh else BrandCrimson,
+                                            contentColor = if (camp.isUserRsvped) MaterialTheme.colorScheme.onSurface else Color.White
                                         ),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                                        modifier = Modifier.weight(1f).height(38.dp)
                                     ) {
                                         Icon(
                                             if (camp.isUserRsvped) Icons.Default.Check else Icons.Default.VolunteerActivism,
@@ -600,7 +631,7 @@ fun HomeScreen(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text(if (camp.isUserRsvped) "Attending" else "RSVP Now", fontSize = 12.sp)
+                                        Text(if (camp.isUserRsvped) "Attending" else "RSVP Now", fontSize = 12.sp, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }

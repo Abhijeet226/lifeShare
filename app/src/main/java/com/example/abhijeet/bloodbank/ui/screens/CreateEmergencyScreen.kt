@@ -206,10 +206,11 @@ fun CreateEmergencyScreen(
                     ) {
                         Icon(Icons.Default.LocalHospital, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (selectedHospital != null) "Selected: ${selectedHospital!!.name}" else "Select Verified Odisha Hospital")
+                        Text(selectedHospital?.let { "Selected: ${it.name}" } ?: "Select Verified Odisha Hospital")
                     }
 
-                    if (selectedHospital != null) {
+                    val currentHospital = selectedHospital
+                    if (currentHospital != null) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = StatusAvailable.copy(alpha = 0.15f),
@@ -219,7 +220,7 @@ fun CreateEmergencyScreen(
                                 Icon(Icons.Default.CheckCircle, contentDescription = null, tint = StatusAvailable)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(selectedHospital!!.name, fontWeight = FontWeight.Bold, color = StatusAvailable)
+                                    Text(currentHospital.name, fontWeight = FontWeight.Bold, color = StatusAvailable)
                                     Text(hospitalAddress, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 TextButton(onClick = {

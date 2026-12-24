@@ -173,13 +173,21 @@ fun LiveDonorTrackingScreen(
                         if (geoPoints.size >= 2) {
                             val lats = geoPoints.map { it.latitude }
                             val lons = geoPoints.map { it.longitude }
-                            val box = BoundingBox(
-                                lats.maxOrNull()!! + 0.006,
-                                lons.maxOrNull()!! + 0.006,
-                                lats.minOrNull()!! - 0.006,
-                                lons.minOrNull()!! - 0.006
-                            )
-                            map.zoomToBoundingBox(box, true, 110)
+                            val maxLat = lats.maxOrNull()
+                            val minLat = lats.minOrNull()
+                            val maxLon = lons.maxOrNull()
+                            val minLon = lons.minOrNull()
+                            if (maxLat != null && minLat != null && maxLon != null && minLon != null) {
+                                val box = BoundingBox(
+                                    maxLat + 0.006,
+                                    maxLon + 0.006,
+                                    minLat - 0.006,
+                                    minLon - 0.006
+                                )
+                                map.zoomToBoundingBox(box, true, 110)
+                            } else {
+                                map.controller.setCenter(hospPoint)
+                            }
                         } else {
                             map.controller.setCenter(hospPoint)
                         }

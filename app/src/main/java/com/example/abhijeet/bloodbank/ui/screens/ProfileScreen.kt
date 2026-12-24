@@ -779,11 +779,13 @@ fun ProfileScreen(
                             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                             shadowElevation = 0.dp
                         ) {
-                            Image(
-                                bitmap = qrBitmap!!.asImageBitmap(),
-                                contentDescription = "Zoomed Donor QR",
-                                modifier = Modifier.size(240.dp).padding(16.dp)
-                            )
+                            qrBitmap?.let { bmp ->
+                                Image(
+                                    bitmap = bmp.asImageBitmap(),
+                                    contentDescription = "Zoomed Donor QR",
+                                    modifier = Modifier.size(240.dp).padding(16.dp)
+                                )
+                            }
                         }
 
                         Surface(
