@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.abhijeet.bloodbank.data.model.InAppNotification
 import com.example.abhijeet.bloodbank.data.model.NetworkResult
+import com.example.abhijeet.bloodbank.data.model.UserProfile
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
 import com.example.abhijeet.bloodbank.data.repository.DataManager
 import com.example.abhijeet.bloodbank.ui.theme.BrandCrimson
@@ -358,8 +359,11 @@ fun SettingScreen(
     val dataManager = remember { DataManager.getInstance(context) }
     val apiRepo = remember { ApiRepository.getInstance() }
 
+    var currentUser by remember { mutableStateOf(dataManager.getCurrentUser()) }
     var biometricEnabled by remember { mutableStateOf(dataManager.isBiometricEnabled) }
     var locationSharingEnabled by remember { mutableStateOf(dataManager.isLocationSharingEnabled) }
+    var hideMobileNumber by remember { mutableStateOf(currentUser?.hideMobileNumber ?: false) }
+    var hospitalOnlyVisibility by remember { mutableStateOf(currentUser?.hospitalOnlyVisibility ?: false) }
     var darkModePref by remember { mutableStateOf(dataManager.darkModePreference) }
 
     var showServerUrlDialog by remember { mutableStateOf(false) }
@@ -368,6 +372,65 @@ fun SettingScreen(
     var isPinging by remember { mutableStateOf(false) }
 
     var showGpsEnableDialog by remember { mutableStateOf(false) }
+    var showClearCacheDialog by remember { mutableStateOf(false) }
+    var advancedExpanded by remember { mutableStateOf(false) }
+
+    fun syncPrivacyUpdate(updated: UserProfile, successMsg: String, onFailure: () -> Unit) {
+        currentUser = updated
+        dataManager.saveCurrentUser(updated)
+        coroutineScope.launch {
+            when (val res = apiRepo.updateProfile(updated)) {
+                is NetworkResult.Success -> {
+                    currentUser = res.data
+                    dataManager.saveCurrentUser(res.data)
+                    Toast.makeText(context, successMsg, Toast.LENGTH_SHORT).show()
+                }
+                is NetworkResult.Error -> {
+                    onFailure()
+                    Toast.makeText(context, "Could not save setting: ${res.message}", Toast.LENGTH_SHORT).show()
+                }
+                is NetworkResult.Loading -> {}
+            }
+        }
+    }
+
+    @Composable
+    fun SettingsSectionLabel(title: String) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            letterSpacing = 0.8.sp,
+            modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 6.dp)
+        )
+    }
+
+    @Composable
+    fun SettingsRowDivider() {
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+        )
+    }
+
+    @Composable
+    fun SettingsIconBadge(
+        icon: androidx.compose.ui.graphics.vector.ImageVector,
+        tint: Color = BrandCrimson,
+        container: Color = tint.copy(alpha = 0.12f)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = container,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -400,53 +463,47 @@ fun SettingScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            // Security & Privacy Card
+            // 1. ACCOUNT & SECURITY
+            SettingsSectionLabel("ACCOUNT & SECURITY")
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Account Security & Access", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Change Password & Credentials Option
-                    Surface(
+                Column {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onNavigateToUpdatePassword() },
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.LockReset, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(24.dp))
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Change Password & Credentials", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                                Text("Update login password & security credentials", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(16.dp))
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                            .clickable { onNavigateToUpdatePassword() }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        SettingsIconBadge(Icons.Default.LockReset, tint = BrandCrimson)
+                        Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Biometric Authentication", fontWeight = FontWeight.SemiBold)
+                            Text("Change Password & Credentials", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                            Text("Update login password & security credentials", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(14.dp))
+                    }
+
+                    SettingsRowDivider()
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SettingsIconBadge(Icons.Default.Fingerprint, tint = BrandCrimson)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Biometric Authentication", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                             Text("Unlock LifeShare with Fingerprint / Face", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Switch(
                             checked = biometricEnabled,
                             onCheckedChange = { enabled ->
@@ -473,18 +530,32 @@ fun SettingScreen(
                             }
                         )
                     }
+                }
+            }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
+            // 2. PRIVACY & LOCATION
+            SettingsSectionLabel("PRIVACY & LOCATION")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        SettingsIconBadge(Icons.Default.MyLocation, tint = StatusAvailable)
+                        Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Live GPS Location Sharing", fontWeight = FontWeight.SemiBold)
+                            Text("Live GPS Location Sharing", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                             Text("Enable nearest donor dispatch in emergencies", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Switch(
                             checked = locationSharingEnabled,
                             onCheckedChange = { enabled ->
@@ -514,80 +585,108 @@ fun SettingScreen(
                             }
                         )
                     }
-                }
-            }
 
-            // Theme Appearance Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Theme Appearance", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = darkModePref == "SYSTEM",
-                            onClick = {
-                                darkModePref = "SYSTEM"
-                                dataManager.darkModePreference = "SYSTEM"
-                            },
-                            label = { Text("System") }
-                        )
-                        FilterChip(
-                            selected = darkModePref == "LIGHT",
-                            onClick = {
-                                darkModePref = "LIGHT"
-                                dataManager.darkModePreference = "LIGHT"
-                            },
-                            label = { Text("Light") }
-                        )
-                        FilterChip(
-                            selected = darkModePref == "DARK",
-                            onClick = {
-                                darkModePref = "DARK"
-                                dataManager.darkModePreference = "DARK"
-                            },
-                            label = { Text("Dark") }
-                        )
-                        FilterChip(
-                            selected = darkModePref == "AMOLED",
-                            onClick = {
-                                darkModePref = "AMOLED"
-                                dataManager.darkModePreference = "AMOLED"
-                            },
-                            label = { Text("AMOLED") }
-                        )
-                    }
-                }
-            }
+                    SettingsRowDivider()
 
-            // Backend Server Configuration Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Backend Server Connection", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("Connected URL: ${apiRepo.baseUrl}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Button(
-                        onClick = { showServerUrlDialog = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
-                        shape = RoundedCornerShape(12.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Dns, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Configure Server & Ping Health")
+                        SettingsIconBadge(Icons.Default.VisibilityOff, tint = Color(0xFF1976D2))
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Hide Mobile Number", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                            Text("Keep your phone number hidden in public donor search", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = hideMobileNumber,
+                            onCheckedChange = { enabled ->
+                                val base = currentUser ?: return@Switch
+                                val prev = hideMobileNumber
+                                hideMobileNumber = enabled
+                                syncPrivacyUpdate(
+                                    updated = base.copy(hideMobileNumber = enabled),
+                                    successMsg = if (enabled) "Mobile number hidden" else "Mobile number visible",
+                                    onFailure = { hideMobileNumber = prev }
+                                )
+                            }
+                        )
+                    }
+
+                    SettingsRowDivider()
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SettingsIconBadge(Icons.Default.LocalHospital, tint = Color(0xFF7B1FA2))
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Hospital-Only Visibility", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                            Text("Only verified hospital coordinators can see your profile", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = hospitalOnlyVisibility,
+                            onCheckedChange = { enabled ->
+                                val base = currentUser ?: return@Switch
+                                val prev = hospitalOnlyVisibility
+                                hospitalOnlyVisibility = enabled
+                                syncPrivacyUpdate(
+                                    updated = base.copy(hospitalOnlyVisibility = enabled),
+                                    successMsg = if (enabled) "Hospital-only visibility enabled" else "Public donor visibility enabled",
+                                    onFailure = { hospitalOnlyVisibility = prev }
+                                )
+                            }
+                        )
                     }
                 }
             }
 
-            // Enterprise Diagnostics & System Health Card
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // 3. NOTIFICATIONS
+            SettingsSectionLabel("NOTIFICATIONS")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            try {
+                                val intent = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                    putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                }
+                                context.startActivity(intent)
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Could not open notification settings", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SettingsIconBadge(Icons.Default.NotificationsActive, tint = Color(0xFFE65100))
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Alert & SOS Notification Channels", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                        Text("Customize sounds, vibration & priority for emergencies", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(14.dp))
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // 4. APPEARANCE
+            SettingsSectionLabel("APPEARANCE")
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -595,63 +694,172 @@ fun SettingScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = CircleShape,
-                            color = BrandCrimson.copy(alpha = 0.12f),
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.BugReport, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
+                        SettingsIconBadge(Icons.Default.Palette, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(modifier = Modifier.width(12.dp))
                         Column {
-                            Text("Diagnostics & Offline Storage", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                            Text("Healthcare-grade system health & logs", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Theme Mode", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                            Text("Choose light, dark, or battery-saving AMOLED", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = {
-                                com.example.abhijeet.bloodbank.data.diagnostics.DiagnosticsTracker.shareDiagnosticReport(context)
-                            },
-                            modifier = Modifier.weight(1f).height(44.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
-                        ) {
-                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Export Report", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                coroutineScope.launch {
-                                    dataManager.clearOfflineCache()
-                                    Toast.makeText(context, "Offline cache cleared", Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                            modifier = Modifier.weight(1f).height(44.dp),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Clear Cache", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("SYSTEM" to "System", "LIGHT" to "Light", "DARK" to "Dark", "AMOLED" to "AMOLED").forEach { (key, label) ->
+                            FilterChip(
+                                selected = darkModePref == key,
+                                onClick = {
+                                    darkModePref = key
+                                    dataManager.darkModePreference = key
+                                },
+                                label = { Text(label) }
+                            )
                         }
                     }
                 }
             }
 
-            // App Version Info
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // 5. STORAGE & DIAGNOSTICS
+            SettingsSectionLabel("STORAGE & DIAGNOSTICS")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                com.example.abhijeet.bloodbank.data.diagnostics.DiagnosticsTracker.shareDiagnosticReport(context)
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SettingsIconBadge(Icons.Default.BugReport, tint = BrandCrimson)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Export Diagnostic Report", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                            Text("Share system health & crash logs for support", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.Default.Share, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(18.dp))
+                    }
+
+                    SettingsRowDivider()
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showClearCacheDialog = true }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SettingsIconBadge(Icons.Default.DeleteOutline, tint = Color(0xFFC62828))
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Clear Offline Cache", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                            Text("Remove cached emergencies, blood banks & stats", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(14.dp))
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // 6. ADVANCED / DEVELOPER (Collapsed by default)
+            SettingsSectionLabel("ADVANCED")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { advancedExpanded = !advancedExpanded }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SettingsIconBadge(Icons.Default.Dns, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Developer & Server Settings", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                            Text("API endpoint & health diagnostics", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(
+                            if (advancedExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.outline
+                        )
+                    }
+
+                    if (advancedExpanded) {
+                        SettingsRowDivider()
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = "Connected URL: ${apiRepo.baseUrl}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Button(
+                                onClick = { showServerUrlDialog = true },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Default.Dns, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Configure Server & Ping Health")
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // 7. ABOUT (Dynamic version from BuildConfig)
             Text(
-                text = "LifeShare v3.0 Modern Android • Build 2026.08",
+                text = "LifeShare v${com.example.abhijeet.bloodbank.BuildConfig.VERSION_NAME} (Build ${com.example.abhijeet.bloodbank.BuildConfig.VERSION_CODE})",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        // Clear Cache Confirmation Dialog
+        if (showClearCacheDialog) {
+            AlertDialog(
+                onDismissRequest = { showClearCacheDialog = false },
+                icon = { Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = BrandCrimson) },
+                title = { Text("Clear Offline Cache?", fontWeight = FontWeight.Bold) },
+                text = {
+                    Text("This removes locally cached emergencies, blood banks, camps, cities, and dashboard stats. Fresh data will reload on your next network refresh.")
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showClearCacheDialog = false
+                            coroutineScope.launch {
+                                dataManager.clearOfflineCache()
+                                Toast.makeText(context, "Offline cache cleared", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+                    ) {
+                        Text("Clear")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showClearCacheDialog = false }) { Text("Cancel") }
+                }
             )
         }
 
@@ -750,6 +958,44 @@ fun SettingScreen(
     }
 }
 
+@Composable
+private fun SecondarySectionLabel(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        letterSpacing = 0.8.sp,
+        modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 6.dp)
+    )
+}
+
+@Composable
+private fun SecondaryRowDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        thickness = 0.5.dp,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+    )
+}
+
+@Composable
+private fun SecondaryIconBadge(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color = BrandCrimson,
+    container: Color = tint.copy(alpha = 0.12f)
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = container,
+        modifier = Modifier.size(36.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HealthScreen(
@@ -771,7 +1017,7 @@ fun HealthScreen(
                     IconButton(onClick = onNavigateBack, modifier = Modifier.size(36.dp)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(20.dp))
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text("Donor Eligibility & Guidelines", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
             }
@@ -782,70 +1028,84 @@ fun HealthScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
+            SecondarySectionLabel("MANDATORY DONOR CRITERIA")
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = CircleShape, color = BrandCrimson.copy(alpha = 0.15f), modifier = Modifier.size(40.dp)) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.MedicalServices, contentDescription = null, tint = BrandCrimson)
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text("Mandatory Donor Criteria", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Column {
+                    val criteria = listOf(
+                        "Age requirement: 18 to 65 years old",
+                        "Weight requirement: Minimum 45 kg",
+                        "Hemoglobin level: Minimum 12.5 g/dL",
+                        "Cooldown gap: Minimum 90 days between whole blood donations",
+                        "Healthy blood pressure and pulse rate at the time of donation"
+                    )
+                    criteria.forEachIndexed { idx, item ->
+                        EligibilityBullet(item)
+                        if (idx < criteria.lastIndex) SecondaryRowDivider()
                     }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-                    EligibilityBullet("Age requirement: 18 to 65 years old")
-                    EligibilityBullet("Weight requirement: Minimum 45 kg")
-                    EligibilityBullet("Hemoglobin level: Minimum 12.5 g/dL")
-                    EligibilityBullet("Cooldown gap: Minimum 90 days between whole blood donations")
-                    EligibilityBullet("Healthy blood pressure and pulse rate at the time of donation")
                 }
             }
 
+            Spacer(modifier = Modifier.height(16.dp))
+
+            SecondarySectionLabel("PRE & POST DONATION ADVICE")
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(40.dp)) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.HealthAndSafety, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text("Pre & Post Donation Advice", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Column {
+                    val advice = listOf(
+                        "Drink 500ml of water or fruit juice before donating",
+                        "Have a light, healthy meal within 4 hours before donating",
+                        "Avoid strenuous physical exercise or heavy lifting for 24 hours post donation",
+                        "Keep the bandage on your arm for at least 4–6 hours"
+                    )
+                    advice.forEachIndexed { idx, item ->
+                        EligibilityBullet(item, tint = MaterialTheme.colorScheme.primary)
+                        if (idx < advice.lastIndex) SecondaryRowDivider()
                     }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-                    EligibilityBullet("Drink 500ml of water or fruit juice before donating")
-                    EligibilityBullet("Have a light, healthy meal within 4 hours before donating")
-                    EligibilityBullet("Avoid strenuous physical exercise or heavy lifting for 24 hours post donation")
-                    EligibilityBullet("Keep the bandage on your arm for at least 4-6 hours")
                 }
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = "Final eligibility is always confirmed by the attending medical officer at the blood bank.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }
 
 @Composable
-fun EligibilityBullet(text: String) {
+fun EligibilityBullet(text: String, tint: Color = StatusAvailable) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Default.Check, contentDescription = null, tint = StatusAvailable, modifier = Modifier.size(16.dp))
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium)
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = tint.copy(alpha = 0.12f),
+            modifier = Modifier.size(26.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Check, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+            }
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -874,7 +1134,7 @@ fun FeedbackScreen(
                     IconButton(onClick = onNavigateBack, modifier = Modifier.size(36.dp)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(20.dp))
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text("Feedback & Support", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
             }
@@ -884,73 +1144,147 @@ fun FeedbackScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            Surface(shape = CircleShape, color = BrandCrimson.copy(alpha = 0.15f), modifier = Modifier.size(60.dp).align(Alignment.CenterHorizontally)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.SupportAgent, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(32.dp))
-                }
-            }
-
-            Text("We Value Your Feedback", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            Text("Help us continuously improve voluntary blood coordination across Odisha.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-
-            // Star Rating
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                (1..5).forEach { star ->
-                    IconButton(onClick = { userRating = star }) {
-                        Icon(
-                            if (star <= userRating) Icons.Default.Star else Icons.Default.StarBorder,
-                            contentDescription = "Star $star",
-                            tint = Color(0xFFD4AF37),
-                            modifier = Modifier.size(32.dp)
-                        )
-                    }
-                }
-            }
-
-            OutlinedTextField(
-                value = feedbackText,
-                onValueChange = { feedbackText = it },
-                label = { Text("Your Message or Feature Request") },
-                modifier = Modifier.fillMaxWidth().height(140.dp),
-                shape = RoundedCornerShape(16.dp)
-            )
-
-            Button(
-                onClick = {
-                    val subject = "LifeShare Android Feedback ($userRating Stars)"
-                    val body = """
-                        User Rating: $userRating / 5
-                        Feedback:
-                        $feedbackText
-                        
-                        --- System Information ---
-                        Device: ${Build.MANUFACTURER} ${Build.MODEL}
-                        Android OS: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})
-                        LifeShare Version: 3.0-Compose
-                    """.trimIndent()
-
-                    val intent = Intent(Intent.ACTION_SENDTO).apply {
-                        data = Uri.parse("mailto:Abhijeet.pradhan@gmail.com")
-                        putExtra(Intent.EXTRA_SUBJECT, subject)
-                        putExtra(Intent.EXTRA_TEXT, body)
-                    }
-                    try {
-                        context.startActivity(Intent.createChooser(intent, "Send Feedback via Email"))
-                    } catch (e: Exception) {
-                        Toast.makeText(context, "No email app found on device", Toast.LENGTH_SHORT).show()
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Submit Feedback")
+                Surface(
+                    shape = CircleShape,
+                    color = BrandCrimson.copy(alpha = 0.14f),
+                    modifier = Modifier.size(64.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.SupportAgent, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(32.dp))
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    "We Value Your Feedback",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Help us improve voluntary blood coordination across Odisha.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            SecondarySectionLabel("YOUR RATING")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    (1..5).forEach { star ->
+                        IconButton(onClick = { userRating = star }) {
+                            Icon(
+                                if (star <= userRating) Icons.Default.Star else Icons.Default.StarBorder,
+                                contentDescription = "Star $star",
+                                tint = if (star <= userRating) Color(0xFFD4AF37) else MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            SecondarySectionLabel("MESSAGE")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    OutlinedTextField(
+                        value = feedbackText,
+                        onValueChange = { feedbackText = it },
+                        label = { Text("Your Message or Feature Request") },
+                        modifier = Modifier.fillMaxWidth().height(140.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Button(
+                        onClick = {
+                            val subject = "LifeShare Android Feedback ($userRating Stars)"
+                            val body = """
+                                User Rating: $userRating / 5
+                                Feedback:
+                                $feedbackText
+
+                                --- System Information ---
+                                Device: ${Build.MANUFACTURER} ${Build.MODEL}
+                                Android OS: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})
+                                LifeShare Version: ${com.example.abhijeet.bloodbank.BuildConfig.VERSION_NAME} (Build ${com.example.abhijeet.bloodbank.BuildConfig.VERSION_CODE})
+                            """.trimIndent()
+
+                            val intent = Intent(Intent.ACTION_SENDTO).apply {
+                                data = Uri.parse("mailto:Abhijeet.pradhan@gmail.com")
+                                putExtra(Intent.EXTRA_SUBJECT, subject)
+                                putExtra(Intent.EXTRA_TEXT, body)
+                            }
+                            try {
+                                context.startActivity(Intent.createChooser(intent, "Send Feedback via Email"))
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "No email app found on device", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Submit Feedback", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun AboutInfoRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    label: String,
+    value: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SecondaryIconBadge(icon = icon, tint = tint)
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -976,7 +1310,7 @@ fun AboutScreen(
                     IconButton(onClick = onNavigateBack, modifier = Modifier.size(36.dp)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(20.dp))
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text("About LifeShare", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
             }
@@ -987,65 +1321,116 @@ fun AboutScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = BrandCrimson.copy(alpha = 0.15f),
-                modifier = Modifier.size(72.dp)
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.VolunteerActivism, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(36.dp))
+                Surface(
+                    shape = CircleShape,
+                    color = BrandCrimson.copy(alpha = 0.14f),
+                    modifier = Modifier.size(72.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.VolunteerActivism, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(36.dp))
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    "LifeShare Network",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Voluntary Blood Donation & Emergency Coordination Platform for Odisha.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        text = "v${com.example.abhijeet.bloodbank.BuildConfig.VERSION_NAME} • Build ${com.example.abhijeet.bloodbank.BuildConfig.VERSION_CODE}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    )
                 }
             }
 
-            Text("LifeShare Network", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
-            Text(
-                "Modernized Voluntary Blood Donation & Emergency Coordination Platform for Odisha.",
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Spacer(modifier = Modifier.height(12.dp))
 
+            SecondarySectionLabel("PLATFORM ARCHITECTURE")
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("System & Application Info", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    HorizontalDivider()
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Architecture", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Jetpack Compose & Kotlin Coroutines", fontWeight = FontWeight.SemiBold)
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("State Management", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("UDF & DataStore Preferences", fontWeight = FontWeight.SemiBold)
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Push Engine", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Multi-Channel Firebase FCM", fontWeight = FontWeight.SemiBold)
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Verification", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("2FA Desk PIN & QR Certification", fontWeight = FontWeight.SemiBold)
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Version", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("3.0.0 (Release 2026.08)", fontWeight = FontWeight.SemiBold)
-                    }
+                Column {
+                    AboutInfoRow(
+                        icon = Icons.Default.Code,
+                        tint = BrandCrimson,
+                        label = "UI & Language",
+                        value = "100% Kotlin • Jetpack Compose & Material 3"
+                    )
+                    SecondaryRowDivider()
+                    AboutInfoRow(
+                        icon = Icons.Default.Storage,
+                        tint = Color(0xFF1976D2),
+                        label = "State & Offline Persistence",
+                        value = "Coroutines, StateFlow & Jetpack DataStore"
+                    )
+                    SecondaryRowDivider()
+                    AboutInfoRow(
+                        icon = Icons.Default.NotificationsActive,
+                        tint = Color(0xFFE65100),
+                        label = "Push & Alert Engine",
+                        value = "Multi-Channel Firebase Cloud Messaging (FCM)"
+                    )
+                    SecondaryRowDivider()
+                    AboutInfoRow(
+                        icon = Icons.Default.VerifiedUser,
+                        tint = StatusAvailable,
+                        label = "Donation Verification",
+                        value = "500m Geofence Lock, 2FA Desk PIN & QR Certificates"
+                    )
                 }
             }
 
+            Spacer(modifier = Modifier.height(16.dp))
+
+            SecondarySectionLabel("MISSION")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Dedicated to connecting voluntary lifesavers, hospitals, and emergency coordinators across Odisha with fast, privacy-first coordination.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
             Text(
-                "Dedicated to voluntary lifesavers across all 30 districts of Odisha.",
+                text = "LifeShare v${com.example.abhijeet.bloodbank.BuildConfig.VERSION_NAME} (Build ${com.example.abhijeet.bloodbank.BuildConfig.VERSION_CODE})",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
+            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }

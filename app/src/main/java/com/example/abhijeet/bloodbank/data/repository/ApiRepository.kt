@@ -315,6 +315,8 @@ class ApiRepository private constructor() {
             if (!user.cityId.isNullOrBlank()) addProperty("cityId", user.cityId)
             if (user.bloodGroup.isNotBlank()) addProperty("bloodGroup", user.bloodGroup)
             addProperty("isAvailable", user.isAvailable)
+            addProperty("hideMobileNumber", user.hideMobileNumber)
+            addProperty("hospitalOnlyVisibility", user.hospitalOnlyVisibility)
         }
         val request = Request.Builder()
             .url("$baseUrl/users/profile")

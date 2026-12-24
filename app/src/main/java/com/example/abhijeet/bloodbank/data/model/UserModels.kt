@@ -38,6 +38,8 @@ data class UserProfile(
     val distanceKm: Double = 0.0,
     val distanceMeters: Int = 0,
     val profilePhotoUrl: String? = null,
+    val hideMobileNumber: Boolean = false,
+    val hospitalOnlyVisibility: Boolean = false,
     val token: String? = null
 ) {
     val isCoordinator: Boolean
