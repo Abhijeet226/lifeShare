@@ -253,6 +253,20 @@ fun SearchScreen() {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp
                         )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        FilledTonalButton(
+                            onClick = {
+                                selectedGroup = "All"
+                                selectedRadiusKm = null
+                                cityQuery = ""
+                                performDonorSearch()
+                            },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Reset & Retry", fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             } else {

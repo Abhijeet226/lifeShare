@@ -42,8 +42,7 @@ import com.example.abhijeet.bloodbank.data.model.NetworkResult
 import com.example.abhijeet.bloodbank.data.model.UserProfile
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
 import com.example.abhijeet.bloodbank.data.repository.DataManager
-import com.example.abhijeet.bloodbank.ui.theme.BrandCrimson
-import com.example.abhijeet.bloodbank.ui.theme.StatusAvailable
+import com.example.abhijeet.bloodbank.ui.theme.*
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -392,7 +391,6 @@ fun SettingScreen(
                 is NetworkResult.Success -> {
                     currentUser = res.data
                     dataManager.saveCurrentUser(res.data)
-                    Toast.makeText(context, successMsg, Toast.LENGTH_SHORT).show()
                 }
                 is NetworkResult.Error -> {
                     onFailure()
@@ -514,12 +512,12 @@ fun SettingScreen(
                             Text("Unlock LifeShare with Fingerprint / Face", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
+                        com.example.abhijeet.bloodbank.ui.components.LifeShareSwitch(
                             checked = biometricEnabled,
                             onCheckedChange = { enabled ->
                                 if (!com.example.abhijeet.bloodbank.data.repository.BiometricHelper.isBiometricAvailable(context)) {
                                     Toast.makeText(context, "Biometric hardware is not available or not enrolled on this device", Toast.LENGTH_LONG).show()
-                                    return@Switch
+                                    return@LifeShareSwitch
                                 }
                                 val activity = context as? androidx.fragment.app.FragmentActivity
                                 if (activity != null) {
@@ -530,7 +528,6 @@ fun SettingScreen(
                                         onSuccess = {
                                             biometricEnabled = enabled
                                             dataManager.isBiometricEnabled = enabled
-                                            Toast.makeText(context, if (enabled) "Biometric Lock enabled" else "Biometric Lock disabled", Toast.LENGTH_SHORT).show()
                                         },
                                         onError = { err ->
                                             Toast.makeText(context, "Authentication failed: $err", Toast.LENGTH_SHORT).show()
@@ -566,7 +563,7 @@ fun SettingScreen(
                             Text("Enable nearest donor dispatch in emergencies", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
+                        com.example.abhijeet.bloodbank.ui.components.LifeShareSwitch(
                             checked = locationSharingEnabled,
                             onCheckedChange = { enabled ->
                                 if (enabled) {
@@ -583,14 +580,12 @@ fun SettingScreen(
                                             val loc = com.example.abhijeet.bloodbank.data.repository.LocationHelper.getCurrentLocation(context)
                                             loc?.let { l ->
                                                 apiRepo.updateLocation(l.first, l.second)
-                                                Toast.makeText(context, "Live GPS coordinates synchronized", Toast.LENGTH_SHORT).show()
                                             }
                                         }
                                     }
                                 } else {
                                     locationSharingEnabled = false
                                     dataManager.isLocationSharingEnabled = false
-                                    Toast.makeText(context, "Location sharing disabled", Toast.LENGTH_SHORT).show()
                                 }
                             }
                         )
@@ -611,15 +606,15 @@ fun SettingScreen(
                             Text("Keep your phone number hidden in public donor search", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
+                        com.example.abhijeet.bloodbank.ui.components.LifeShareSwitch(
                             checked = hideMobileNumber,
                             onCheckedChange = { enabled ->
-                                val base = currentUser ?: return@Switch
+                                val base = currentUser ?: return@LifeShareSwitch
                                 val prev = hideMobileNumber
                                 hideMobileNumber = enabled
                                 syncPrivacyUpdate(
                                     updated = base.copy(hideMobileNumber = enabled),
-                                    successMsg = if (enabled) "Mobile number hidden" else "Mobile number visible",
+                                    successMsg = "",
                                     onFailure = { hideMobileNumber = prev }
                                 )
                             }
@@ -641,15 +636,15 @@ fun SettingScreen(
                             Text("Only verified hospital coordinators can see your profile", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
+                        com.example.abhijeet.bloodbank.ui.components.LifeShareSwitch(
                             checked = hospitalOnlyVisibility,
                             onCheckedChange = { enabled ->
-                                val base = currentUser ?: return@Switch
+                                val base = currentUser ?: return@LifeShareSwitch
                                 val prev = hospitalOnlyVisibility
                                 hospitalOnlyVisibility = enabled
                                 syncPrivacyUpdate(
                                     updated = base.copy(hospitalOnlyVisibility = enabled),
-                                    successMsg = if (enabled) "Hospital-only visibility enabled" else "Public donor visibility enabled",
+                                    successMsg = "",
                                     onFailure = { hospitalOnlyVisibility = prev }
                                 )
                             }
@@ -712,16 +707,34 @@ fun SettingScreen(
                         }
                     }
                     Spacer(modifier = Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("SYSTEM" to "System", "LIGHT" to "Light", "DARK" to "Dark", "AMOLED" to "AMOLED").forEach { (key, label) ->
-                            FilterChip(
+                    val themeOptions = listOf("SYSTEM" to "System", "LIGHT" to "Light", "DARK" to "Dark", "AMOLED" to "AMOLED")
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        themeOptions.forEachIndexed { index, (key, label) ->
+                            SegmentedButton(
                                 selected = darkModePref == key,
                                 onClick = {
                                     darkModePref = key
                                     dataManager.darkModePreference = key
                                 },
-                                label = { Text(label) }
-                            )
+                                shape = SegmentedButtonDefaults.itemShape(index = index, count = themeOptions.size),
+                                icon = {},
+                                colors = SegmentedButtonDefaults.colors(
+                                    activeContainerColor = heroBlushContainerColor(),
+                                    activeContentColor = BrandCrimson,
+                                    activeBorderColor = heroBlushBorderColor(),
+                                    inactiveContainerColor = Color.Transparent,
+                                    inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                )
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (darkModePref == key) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
 
@@ -743,7 +756,7 @@ fun SettingScreen(
                                 Text("Match app accent colors to your wallpaper", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Spacer(modifier = Modifier.width(8.dp))
-                            Switch(
+                            com.example.abhijeet.bloodbank.ui.components.LifeShareSwitch(
                                 checked = dynamicColorEnabled,
                                 onCheckedChange = { enabled ->
                                     dynamicColorEnabled = enabled

@@ -333,4 +333,32 @@ object NotificationHelper {
             sp.edit().putStringSet(KEY_SEEN_SOS_IDS, seenIds).apply()
         }
     }
+
+    /**
+     * Shows a high-priority local notification carrying a server-generated 6-digit OTP
+     * when running without live SMS/SMTP gateways configured.
+     */
+    fun showLocalOtpNotification(
+        context: Context,
+        otpCode: String,
+        purpose: String = "Password Reset"
+    ) {
+        if (otpCode.isBlank()) return
+        createNotificationChannels(context)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_CHAT_ID)
+            .setSmallIcon(R.drawable.ic_blood_drop)
+            .setContentTitle("LifeShare $purpose Code")
+            .setContentText("Your verification OTP is $otpCode (valid for 10 minutes)")
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .bigText("Your LifeShare verification OTP is $otpCode. Valid for 10 minutes. Do not share this code.")
+            )
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+
+        manager.notify(9100 + (otpCode.hashCode() and 0xFF), notification)
+    }
 }

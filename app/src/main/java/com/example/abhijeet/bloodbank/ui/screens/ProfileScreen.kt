@@ -349,17 +349,13 @@ fun ProfileScreen(
                         }
                     }
 
-                    Switch(
+                    com.example.abhijeet.bloodbank.ui.components.LifeShareSwitch(
                         checked = isAvailable && !isUnderCooldown,
                         enabled = !isUnderCooldown && !isUpdatingAvailability,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = BrandCrimson
-                        ),
                         onCheckedChange = { checked ->
                             if (isUnderCooldown) {
                                 Toast.makeText(context, "Cannot enable availability during 90-day cooldown", Toast.LENGTH_SHORT).show()
-                                return@Switch
+                                return@LifeShareSwitch
                             }
                             isAvailable = checked
                             isUpdatingAvailability = true
@@ -369,7 +365,6 @@ fun ProfileScreen(
                                 dataManager.saveCurrentUser(updatedUser)
                                 apiRepo.updateAvailability(checked)
                                 isUpdatingAvailability = false
-                                Toast.makeText(context, if (checked) "Active for emergency donations" else "Availability set to inactive", Toast.LENGTH_SHORT).show()
                             }
                         }
                     )
@@ -695,58 +690,88 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.height(20.dp))
         }
 
-        // Fullscreen / Zoomed QR Code Dialog
+        // Fullscreen / Zoomed QR Code Dialog (Wide, Flat QR Pass)
         if (showQrZoomDialog && qrBitmap != null) {
-            Dialog(onDismissRequest = { showQrZoomDialog = false }) {
+            Dialog(
+                onDismissRequest = { showQrZoomDialog = false },
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+            ) {
                 Card(
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(28.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    modifier = Modifier.fillMaxWidth().padding(16.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
                 ) {
                     Column(
-                        modifier = Modifier.padding(20.dp),
+                        modifier = Modifier.padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text(
-                            text = "Digital Donor Pass",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Present this QR code at hospital counter for instant verification",
-                            style = MaterialTheme.typography.bodySmall,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "Digital Donor Pass",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Present this QR code at the hospital desk for verification",
+                                style = MaterialTheme.typography.bodySmall,
+                                textAlign = TextAlign.Center,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
 
+                        // Flat high-contrast QR container (0.dp shadow + crisp hairline border)
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(20.dp),
                             color = Color.White,
-                            shadowElevation = 3.dp,
-                            modifier = Modifier.padding(6.dp)
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                            shadowElevation = 0.dp
                         ) {
                             Image(
                                 bitmap = qrBitmap!!.asImageBitmap(),
                                 contentDescription = "Zoomed Donor QR",
-                                modifier = Modifier.size(220.dp).padding(10.dp)
+                                modifier = Modifier.size(240.dp).padding(16.dp)
                             )
                         }
 
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(user?.name ?: "Donor", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                            Text("Blood Group: ${user?.bloodGroup ?: "O+"} • ${user?.location ?: "Odisha"}", style = MaterialTheme.typography.bodyMedium, color = BrandCrimson, fontWeight = FontWeight.SemiBold)
-                            Text("ID: ${user?.id ?: ""}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = heroBlushContainerColor(),
+                            border = androidx.compose.foundation.BorderStroke(0.5.dp, heroBlushBorderColor()),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(user?.name ?: "Donor", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = "Blood Group: ${user?.bloodGroup ?: "O+"} • ${user?.location ?: "Odisha"}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = BrandCrimson,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "ID: ${user?.id ?: ""}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
 
                         Button(
                             onClick = { showQrZoomDialog = false },
-                            modifier = Modifier.fillMaxWidth().height(44.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
                         ) {
-                            Text("Close", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("Close", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

@@ -492,11 +492,14 @@ fun CreateEmergencyScreen(
             Spacer(modifier = Modifier.height(32.dp))
         }
 
-        // Verified Hospital Picker Dialog
+        // Verified Hospital Picker Dialog (Wide M3 layout)
         if (showHospitalDialog) {
-            Dialog(onDismissRequest = { showHospitalDialog = false }) {
+            Dialog(
+                onDismissRequest = { showHospitalDialog = false },
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+            ) {
                 Card(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -587,11 +590,14 @@ fun CreateEmergencyScreen(
             }
         }
 
-        // Canonical City Picker Dialog
+        // Canonical City Picker Dialog (Wide M3 layout)
         if (showCityDialog) {
-            Dialog(onDismissRequest = { showCityDialog = false }) {
+            Dialog(
+                onDismissRequest = { showCityDialog = false },
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+            ) {
                 Card(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)

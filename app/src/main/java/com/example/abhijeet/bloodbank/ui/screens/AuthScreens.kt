@@ -947,6 +947,7 @@ fun SignUpScreen(
 fun ForgotPasswordScreen(
     onNavigateBack: () -> Unit
 ) {
+    val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val apiRepo = remember { ApiRepository.getInstance() }
 
@@ -985,6 +986,13 @@ fun ForgotPasswordScreen(
             when (val res = apiRepo.sendForgotPasswordOtp(email.trim())) {
                 is NetworkResult.Success -> {
                     isLoading = false
+                    Regex("""\b\d{6}\b""").find(res.data)?.value?.let { code ->
+                        com.example.abhijeet.bloodbank.NotificationHelper.showLocalOtpNotification(
+                            context = context,
+                            otpCode = code,
+                            purpose = "Password Reset"
+                        )
+                    }
                     step = 2
                     isTimerRunning = true
                 }

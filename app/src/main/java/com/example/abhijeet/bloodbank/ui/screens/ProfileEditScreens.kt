@@ -326,12 +326,15 @@ fun UpdateProfileScreen(
             }
         }
 
-        // City Picker Dialog with proper card margins and inner padding
+        // City Picker Dialog (Wide M3 layout)
         if (showCityDialog) {
-            Dialog(onDismissRequest = { showCityDialog = false }) {
+            Dialog(
+                onDismissRequest = { showCityDialog = false },
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+            ) {
                 Card(
-                    modifier = Modifier.fillMaxWidth().padding(8.dp),
-                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                    shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {

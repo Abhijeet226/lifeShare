@@ -665,41 +665,51 @@ fun HomeScreen(
                                 }
                             }
 
-                            // 8 Symmetrical Blood Group Selector Pills (Full Width Distribution)
-                            Row(
+                            // 2 x 4 Balanced Blood Group Selector Grid (generous breathing room)
+                            Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                allGroups.forEach { bg ->
-                                    val isSelected = selectedCompatGroup.equals(bg, ignoreCase = true)
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (isSelected) BrandCrimson else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .clickable { selectedCompatGroup = bg }
+                                allGroups.chunked(4).forEach { rowGroups ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Box(
-                                            modifier = Modifier.padding(vertical = 8.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = bg,
-                                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
-                                                fontSize = 12.sp,
-                                                textAlign = TextAlign.Center
-                                            )
+                                        rowGroups.forEach { bg ->
+                                            val isSelected = selectedCompatGroup.equals(bg, ignoreCase = true)
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = if (isSelected) BrandCrimson else MaterialTheme.colorScheme.surfaceContainer,
+                                                border = if (isSelected) null else androidx.compose.foundation.BorderStroke(
+                                                    0.5.dp,
+                                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                                ),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(42.dp)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .clickable { selectedCompatGroup = bg }
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Text(
+                                                        text = bg,
+                                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                                                        fontSize = 13.sp,
+                                                        textAlign = TextAlign.Center
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
 
-                            // Full-Width Results Display (No Wasted Margin)
+                            // Full-Width Results Display (Soft blush-pink spotlight)
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                color = heroBlushContainerColor(),
+                                border = androidx.compose.foundation.BorderStroke(0.5.dp, heroBlushBorderColor()),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(

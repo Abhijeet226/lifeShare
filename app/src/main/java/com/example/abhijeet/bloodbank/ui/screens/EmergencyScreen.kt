@@ -174,6 +174,15 @@ fun EmergencyScreen(
                                     Text("No Active SOS Broadcasts", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text("Tap 'Broadcast SOS' to post a verified blood requirement.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Spacer(modifier = Modifier.height(14.dp))
+                                    FilledTonalButton(
+                                        onClick = { refreshEmergencies() },
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Refresh", fontWeight = FontWeight.SemiBold)
+                                    }
                                 }
                             }
                         }
