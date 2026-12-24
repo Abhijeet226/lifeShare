@@ -20,6 +20,7 @@ sealed class Screen(val route: String) {
     }
 
     data object CoordinatorVerification : Screen("coordinator_verification")
+    data object CreateEmergency : Screen("create_emergency")
     data object DonationHistory : Screen("donation_history")
     data object NotificationCenter : Screen("notification_center")
     data object AdminDashboard : Screen("admin_dashboard")

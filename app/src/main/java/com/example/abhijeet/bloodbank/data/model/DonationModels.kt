@@ -29,11 +29,13 @@ data class DonationHistoryItem(
     val id: String = "",
     val certificateId: String = "",
     val donorName: String = "",
+    @SerializedName("bloodGroup", alternate = ["donorBloodGroup"])
     val donorBloodGroup: String = "O+",
     val hospital: String = "",
     val unitsDonated: Int = 1,
+    @SerializedName("donationDate", alternate = ["verifiedAt", "createdAt"])
     val verifiedAt: String = "",
-    val status: String = "COMPLETED"
+    val status: String = "VERIFIED"
 )
 
 /**
@@ -46,16 +48,40 @@ data class EligibilityStatus(
 )
 
 /**
+ * Data payload inside in-app / push notifications
+ */
+data class NotificationDataPayload(
+    val requestId: String? = null,
+    val emergencyId: String? = null,
+    val certificateId: String? = null,
+    val donorId: String? = null,
+    val donorName: String? = null,
+    val patientName: String? = null,
+    val hospitalName: String? = null,
+    val bloodGroup: String? = null,
+    val chatRoomId: String? = null
+)
+
+/**
  * In-App Notification Record
  */
 data class InAppNotification(
     @SerializedName("_id", alternate = ["id"])
     val id: String = "",
     val title: String = "",
+    @SerializedName("message", alternate = ["body", "content"])
     val message: String = "",
-    val notificationType: String = "GENERAL",
+    @SerializedName("type", alternate = ["notificationType"])
+    val type: String = "GENERAL",
+    @SerializedName("channel", alternate = ["category"])
+    val channel: String = "UPDATES",
+    val status: String = "ACTIVE",
     val requestId: String? = null,
+    val emergencyId: String? = null,
+    val certificateId: String? = null,
     val donorId: String? = null,
+    val data: NotificationDataPayload? = null,
     val createdAt: String = "",
-    val isRead: Boolean = false
+    val isRead: Boolean = false,
+    val actionUrl: String = ""
 )

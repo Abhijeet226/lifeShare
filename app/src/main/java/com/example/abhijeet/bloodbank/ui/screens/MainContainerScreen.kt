@@ -1,67 +1,148 @@
 package com.example.abhijeet.bloodbank.ui.screens
 
-import androidx.compose.foundation.layout.padding
+import android.app.Activity
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.example.abhijeet.bloodbank.ui.navigation.BottomNavTab
+import com.example.abhijeet.bloodbank.ui.theme.BrandCrimson
+import com.example.abhijeet.bloodbank.ui.theme.BrandCrimsonContainer
 
 @Composable
 fun MainContainerScreen(
     onNavigateToEmergencyDetail: (String) -> Unit,
+    onNavigateToCreateEmergency: () -> Unit,
     onNavigateToNotifications: () -> Unit,
     onNavigateToHistory: () -> Unit,
     onNavigateToCoordinator: () -> Unit,
+    onNavigateToAdmin: () -> Unit,
     onNavigateToSettings: () -> Unit,
+    onNavigateToUpdateProfile: () -> Unit,
+    onNavigateToUpdatePassword: () -> Unit,
     onNavigateToFeedback: () -> Unit,
     onNavigateToAbout: () -> Unit,
     onLogout: () -> Unit
 ) {
-    var selectedTab by remember { mutableStateOf(BottomNavTab.Home) }
+    val context = LocalContext.current
+    var selectedTab by rememberSaveable { mutableStateOf(BottomNavTab.Home) }
+    var isBottomBarVisible by remember { mutableStateOf(true) }
+    var lastBackPressTime by remember { mutableLongStateOf(0L) }
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                BottomNavTab.ALL.forEach { tab ->
-                    val isSelected = selectedTab == tab
-                    NavigationBarItem(
-                        selected = isSelected,
-                        onClick = { selectedTab = tab },
-                        icon = {
-                            Icon(
-                                imageVector = getTabIcon(tab, isSelected),
-                                contentDescription = tab.title
-                            )
-                        },
-                        label = { Text(tab.title) }
-                    )
+    // 1. If on Search, SOS, or Profile tab, Back gesture returns to Home tab first
+    BackHandler(enabled = selectedTab != BottomNavTab.Home) {
+        selectedTab = BottomNavTab.Home
+    }
+
+    // 2. If on Home tab, require double-back press within 2s to exit app
+    BackHandler(enabled = selectedTab == BottomNavTab.Home) {
+        val now = System.currentTimeMillis()
+        if (now - lastBackPressTime < 2000L) {
+            (context as? Activity)?.finish()
+        } else {
+            lastBackPressTime = now
+            Toast.makeText(context, "Press back again to exit", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val scrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val delta = available.y
+                if (delta < -14f && isBottomBarVisible) {
+                    isBottomBarVisible = false
+                } else if (delta > 14f && !isBottomBarVisible) {
+                    isBottomBarVisible = true
                 }
+                return Offset.Zero
             }
         }
+    }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
+        bottomBar = {
+            AnimatedVisibility(
+                visible = isBottomBarVisible,
+                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+            ) {
+                Column {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp
+                    ) {
+                        BottomNavTab.ALL.forEach { tab ->
+                            val isSelected = selectedTab == tab
+                            NavigationBarItem(
+                                selected = isSelected,
+                                onClick = { selectedTab = tab },
+                                icon = {
+                                    Icon(
+                                        imageVector = getTabIcon(tab, isSelected),
+                                        contentDescription = tab.title
+                                    )
+                                },
+                                label = { Text(tab.title) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = BrandCrimson,
+                                    selectedTextColor = BrandCrimson,
+                                    indicatorColor = BrandCrimsonContainer,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        modifier = Modifier.nestedScroll(scrollConnection)
     ) { padding ->
-        Surface(modifier = Modifier.padding(padding)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = if (isBottomBarVisible) padding.calculateBottomPadding() else 0.dp)
+        ) {
             when (selectedTab) {
                 BottomNavTab.Home -> HomeScreen(
                     onNavigateToEmergencyDetail = onNavigateToEmergencyDetail,
-                    onNavigateToSOSBroadcast = { selectedTab = BottomNavTab.Emergency },
+                    onNavigateToSOSBroadcast = onNavigateToCreateEmergency,
                     onNavigateToSearch = { selectedTab = BottomNavTab.Search },
                     onNavigateToNotifications = onNavigateToNotifications,
                     onNavigateToHistory = onNavigateToHistory,
-                    onNavigateToCoordinator = onNavigateToCoordinator
+                    onNavigateToCoordinator = onNavigateToCoordinator,
+                    onNavigateToAdmin = onNavigateToAdmin
                 )
                 BottomNavTab.Emergency -> EmergencyScreen(
-                    onNavigateToEmergencyDetail = onNavigateToEmergencyDetail
+                    onNavigateToEmergencyDetail = onNavigateToEmergencyDetail,
+                    onNavigateToCreateEmergency = onNavigateToCreateEmergency
                 )
                 BottomNavTab.Search -> SearchScreen()
                 BottomNavTab.Profile -> ProfileScreen(
+                    onNavigateToUpdateProfile = onNavigateToUpdateProfile,
+                    onNavigateToUpdatePassword = onNavigateToUpdatePassword,
                     onNavigateToHistory = onNavigateToHistory,
                     onNavigateToSettings = onNavigateToSettings,
                     onNavigateToFeedback = onNavigateToFeedback,
                     onNavigateToAbout = onNavigateToAbout,
+                    onNavigateToAdmin = onNavigateToAdmin,
+                    onNavigateToCoordinator = onNavigateToCoordinator,
                     onLogout = onLogout
                 )
             }

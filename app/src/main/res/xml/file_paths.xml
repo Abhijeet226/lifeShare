@@ -2,4 +2,8 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="shared_certificates" path="certificates/" />
     <cache-path name="shared_images" path="images/" />
+    <cache-path name="cache_root" path="." />
+    <external-cache-path name="ext_cache" path="." />
+    <files-path name="files_root" path="." />
+    <external-path name="ext_files" path="." />
 </paths>

@@ -1,27 +1,19 @@
 package com.example.abhijeet.bloodbank.data.repository
 
 import android.content.Context
-import android.content.SharedPreferences
 import com.example.abhijeet.bloodbank.data.model.UserProfile
-import com.google.gson.Gson
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 
 /**
- * Thread-safe persistent session and preferences manager in Kotlin
+ * Thread-safe persistent session and preferences facade backed by Jetpack DataStore
  */
 class DataManager private constructor(context: Context) {
 
-    private val prefs: SharedPreferences = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    private val gson = Gson()
+    private val dataStore = LifeShareDataStore.getInstance(context.applicationContext)
 
     companion object {
-        private const val PREFS_NAME = "LifeShareAppPrefs"
-        private const val KEY_TOKEN = "auth_token"
-        private const val KEY_USER_PROFILE = "current_user_profile"
-        private const val KEY_LAST_LAT = "last_known_lat"
-        private const val KEY_LAST_LNG = "last_known_lng"
-        private const val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
-        private const val KEY_DARK_MODE = "dark_mode_preference" // "SYSTEM", "LIGHT", "DARK", "AMOLED"
-
         @Volatile
         private var instance: DataManager? = null
 
@@ -32,59 +24,64 @@ class DataManager private constructor(context: Context) {
         }
     }
 
+    val authTokenFlow: Flow<String?> = dataStore.authTokenFlow
+    val currentUserFlow: Flow<UserProfile?> = dataStore.currentUserFlow
+    val isBiometricEnabledFlow: Flow<Boolean> = dataStore.isBiometricEnabledFlow
+    val isLocationSharingEnabledFlow: Flow<Boolean> = dataStore.isLocationSharingEnabledFlow
+    val darkModePreferenceFlow: Flow<String> = dataStore.darkModePreferenceFlow
+
     var authToken: String?
-        get() = prefs.getString(KEY_TOKEN, null)
-        set(value) {
-            prefs.edit().putString(KEY_TOKEN, value).apply()
-        }
+        get() = runBlocking { dataStore.getAuthToken() }
+        set(value) = runBlocking { dataStore.saveAuthToken(value) }
 
     val isLoggedIn: Boolean
         get() = !authToken.isNullOrBlank()
 
     fun saveCurrentUser(user: UserProfile) {
-        try {
-            val json = gson.toJson(user)
-            prefs.edit().putString(KEY_USER_PROFILE, json).apply()
-            if (!user.token.isNullOrBlank()) {
-                authToken = user.token
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        runBlocking { dataStore.saveCurrentUser(user) }
     }
 
     fun getCurrentUser(): UserProfile? {
-        val json = prefs.getString(KEY_USER_PROFILE, null) ?: return null
-        return try {
-            gson.fromJson(json, UserProfile::class.java)
-        } catch (e: Exception) {
-            null
-        }
+        return runBlocking { dataStore.getCurrentUser() }
     }
 
     fun setLastKnownLocation(lat: Double, lng: Double) {
-        prefs.edit()
-            .putFloat(KEY_LAST_LAT, lat.toFloat())
-            .putFloat(KEY_LAST_LNG, lng.toFloat())
-            .apply()
+        runBlocking { dataStore.saveLastKnownLocation(lat, lng) }
     }
 
     fun getLastKnownLocation(): Pair<Double, Double>? {
-        if (!prefs.contains(KEY_LAST_LAT) || !prefs.contains(KEY_LAST_LNG)) return null
-        val lat = prefs.getFloat(KEY_LAST_LAT, 0f).toDouble()
-        val lng = prefs.getFloat(KEY_LAST_LNG, 0f).toDouble()
-        return Pair(lat, lng)
+        return runBlocking { dataStore.getLastKnownLocation() }
     }
 
     var isBiometricEnabled: Boolean
-        get() = prefs.getBoolean(KEY_BIOMETRIC_ENABLED, false)
-        set(value) = prefs.edit().putBoolean(KEY_BIOMETRIC_ENABLED, value).apply()
+        get() = runBlocking { dataStore.isBiometricEnabledFlow.first() }
+        set(value) = runBlocking { dataStore.setBiometricEnabled(value) }
+
+    var isLocationSharingEnabled: Boolean
+        get() = runBlocking { dataStore.isLocationSharingEnabledFlow.first() }
+        set(value) = runBlocking { dataStore.setLocationSharingEnabled(value) }
 
     var darkModePreference: String
-        get() = prefs.getString(KEY_DARK_MODE, "SYSTEM") ?: "SYSTEM"
-        set(value) = prefs.edit().putString(KEY_DARK_MODE, value).apply()
+        get() = runBlocking { dataStore.darkModePreferenceFlow.first() }
+        set(value) = runBlocking { dataStore.setDarkModePreference(value) }
+
+    var fcmToken: String?
+        get() = runBlocking { dataStore.getFcmToken() }
+        set(value) = runBlocking { if (value != null) dataStore.saveFcmToken(value) }
 
     fun clearSession() {
-        prefs.edit().clear().apply()
+        runBlocking { dataStore.clearSession() }
     }
+
+    suspend fun saveCachedBloodBanks(json: String) = dataStore.saveCachedBloodBanks(json)
+    suspend fun getCachedBloodBanks(): String? = dataStore.getCachedBloodBanks()
+    suspend fun saveCachedEmergencies(json: String) = dataStore.saveCachedEmergencies(json)
+    suspend fun getCachedEmergencies(): String? = dataStore.getCachedEmergencies()
+    suspend fun saveCachedCamps(json: String) = dataStore.saveCachedCamps(json)
+    suspend fun getCachedCamps(): String? = dataStore.getCachedCamps()
+    suspend fun saveCachedCities(json: String) = dataStore.saveCachedCities(json)
+    suspend fun getCachedCities(): String? = dataStore.getCachedCities()
+    suspend fun saveCachedPlatformStats(json: String) = dataStore.saveCachedPlatformStats(json)
+    suspend fun getCachedPlatformStats(): String? = dataStore.getCachedPlatformStats()
+    suspend fun clearOfflineCache() = dataStore.clearOfflineCache()
 }

@@ -9,6 +9,7 @@ import com.google.gson.annotations.SerializedName
 data class ChatMessage(
     @SerializedName("_id", alternate = ["id"])
     val id: String = "",
+    @SerializedName("emergencyRequestId", alternate = ["emergencyId"])
     val emergencyId: String = "",
     val senderId: String = "",
     val senderName: String = "LifeShare User",
@@ -17,12 +18,18 @@ data class ChatMessage(
     val messageType: String = "TEXT", // "TEXT", "ETA_UPDATE", "STATUS_CHANGE", "MILESTONE", "SYSTEM"
     val isSystemEvent: Boolean = false,
     val etaMinutes: Int? = null,
+    val distanceKm: Double? = null,
     val latitude: Double? = null,
     val longitude: Double? = null,
     val createdAt: String = "",
-    val isMine: Boolean = false,
-    val isPending: Boolean = false
-)
+    @SerializedName("isSelf")
+    val isSelf: Boolean = false,
+    val isPending: Boolean = false,
+    val isFailed: Boolean = false
+) {
+    val isMine: Boolean
+        get() = isSelf
+}
 
 /**
  * Chat History API Response
@@ -38,16 +45,16 @@ data class ChatHistoryResponse(
 data class MilestoneAction(
     val id: String,
     val label: String,
-    val text: String,
-    val iconEmoji: String
+    val text: String
 ) {
     companion object {
         val ALL = listOf(
-            MilestoneAction("on_way", "On My Way", "🚗 On my way to the hospital", "🚗"),
-            MilestoneAction("in_traffic", "In Traffic", "🚦 Delayed in heavy traffic, still travelling", "🚦"),
-            MilestoneAction("reached_gate", "Reached Gate", "🏥 Reached Hospital Main Gate", "🏥"),
-            MilestoneAction("at_desk", "At Blood Bank Desk", "📍 Present at Blood Bank Verification Desk", "📍"),
-            MilestoneAction("started", "Donation Started", "🩸 Blood donation procedure started", "🩸")
+            MilestoneAction("on_way", "🚗 On My Way", "On my way to the hospital"),
+            MilestoneAction("in_traffic", "🚦 In Traffic", "Delayed in traffic, currently en route"),
+            MilestoneAction("reached_gate", "🏥 Reached Gate", "Reached Hospital Main Gate"),
+            MilestoneAction("at_desk", "📍 At Blood Bank Desk", "Present at Blood Bank Verification Counter"),
+            MilestoneAction("which_ward", "❓ Which Ward?", "Which floor or ward is the patient admitted in?"),
+            MilestoneAction("started", "🩸 Donation Started", "Blood donation procedure started")
         )
     }
 }

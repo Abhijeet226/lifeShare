@@ -1,303 +1,334 @@
 package com.example.abhijeet.bloodbank.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.abhijeet.bloodbank.data.model.BloodGroup
-import com.example.abhijeet.bloodbank.data.model.EmergencyRequest
-import com.example.abhijeet.bloodbank.data.model.NetworkResult
+import com.example.abhijeet.bloodbank.data.model.*
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
-import com.example.abhijeet.bloodbank.data.repository.DataManager
+import com.example.abhijeet.bloodbank.ui.components.ShimmerEmergencyRow
 import com.example.abhijeet.bloodbank.ui.theme.BrandCrimson
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EmergencyScreen(
-    onNavigateToEmergencyDetail: (String) -> Unit
+    onNavigateToEmergencyDetail: (String) -> Unit,
+    onNavigateToCreateEmergency: () -> Unit
 ) {
-    val context = LocalContext.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val apiRepo = remember { ApiRepository.getInstance() }
+    val dataManager = remember { com.example.abhijeet.bloodbank.data.repository.DataManager.getInstance(context) }
+    val currentUser = remember { dataManager.getCurrentUser() }
 
     var emergencies by remember { mutableStateOf<List<EmergencyRequest>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(false) }
-    var showCreateDialog by remember { mutableStateOf(false) }
+    var isRefreshing by remember { mutableStateOf(false) }
+    var isLoadingInitial by remember { mutableStateOf(true) }
 
-    fun loadEmergencies() {
-        isLoading = true
+    fun refreshEmergencies() {
+        isRefreshing = true
         coroutineScope.launch {
             when (val res = apiRepo.getEmergencies()) {
                 is NetworkResult.Success -> {
                     emergencies = res.data
-                    isLoading = false
+                    com.example.abhijeet.bloodbank.NotificationHelper.checkAndNotifyNewEmergencies(context, res.data, currentUser)
                 }
-                else -> {
-                    isLoading = false
-                }
+                else -> {}
             }
+            isRefreshing = false
+            isLoadingInitial = false
         }
     }
 
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(rememberTopAppBarState())
+
     LaunchedEffect(Unit) {
-        loadEmergencies()
+        refreshEmergencies()
     }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Emergency SOS Broadcasts", fontWeight = FontWeight.Bold) },
-                actions = {
-                    IconButton(onClick = { loadEmergencies() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
-                    }
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxWidth().statusBarsPadding()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Emergency SOS Broadcasts",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium
+                    )
                 }
-            )
+            }
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { showCreateDialog = true },
+                onClick = onNavigateToCreateEmergency,
                 containerColor = BrandCrimson,
-                contentColor = Color.White
+                contentColor = Color.White,
+                shape = RoundedCornerShape(18.dp),
+                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp)
             ) {
                 Icon(Icons.Default.AddAlert, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Broadcast SOS")
+                Text("Broadcast SOS", fontWeight = FontWeight.Bold)
             }
         }
     ) { padding ->
-        if (isLoading) {
-            Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = BrandCrimson)
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                item {
-                    Text(
-                        text = "Urgent volunteer requirements in your area",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                if (emergencies.isEmpty()) {
-                    item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(32.dp).fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text("🩺", fontSize = 36.sp)
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text("No Active Emergencies", fontWeight = FontWeight.Bold)
-                                Text("Tap the red button below to request emergency blood.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { refreshEmergencies() },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            if (isLoadingInitial && emergencies.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    repeat(4) {
+                        ShimmerEmergencyRow()
                     }
-                } else {
-                    itemsIndexed(emergencies, key = { index, req -> if (req.id.isNotBlank()) "${req.id}_$index" else "em_$index" }) { _, req ->
-                        EmergencyItemCard(
-                            request = req,
-                            onClick = { onNavigateToEmergencyDetail(req.id) }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(top = 2.dp, bottom = 84.dp)
+                ) {
+                    item {
+                        Text(
+                            text = "Urgent volunteer requirements in your area (Pull down to refresh)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 0.dp, bottom = 2.dp)
                         )
                     }
-                }
-                item { Spacer(modifier = Modifier.height(80.dp)) }
-            }
-        }
 
-        if (showCreateDialog) {
-            CreateEmergencyDialog(
-                onDismiss = { showCreateDialog = false },
-                onCreated = {
-                    showCreateDialog = false
-                    loadEmergencies()
-                }
-            )
-        }
-    }
-}
+                    if (emergencies.isEmpty()) {
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(32.dp).fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = BrandCrimson.copy(alpha = 0.12f),
+                                        modifier = Modifier.size(64.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Outlined.EmergencyShare, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(32.dp))
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(14.dp))
+                                    Text("No Active SOS Broadcasts", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text("Tap 'Broadcast SOS' to post a verified blood requirement.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    } else {
+                        itemsIndexed(emergencies, key = { index, req -> if (req.id.isNotBlank()) "${req.id}_$index" else "em_$index" }) { _, req ->
+                            EmergencyItemCard(
+                                request = req,
+                                onClick = { onNavigateToEmergencyDetail(req.id) },
+                                onShare = {
+                                    val shareBody = """
+                                        🚨 URGENT: Voluntary Blood Needed!
+                                        Patient: ${req.patientName}
+                                        Blood Group: ${req.bloodGroup} (Transfusion Required)
+                                        Units Needed: ${req.unitsRequired} Unit(s)
+                                        Hospital: ${req.hospital}
+                                        Address: ${req.hospitalAddress.ifBlank { req.city }}
+                                        Urgency: ${req.urgency}
+                                        
+                                        Respond or coordinate directly on LifeShare:
+                                        https://lifeshare-74c2.onrender.com/emergency/${req.id}
+                                        lifeshare://emergency/${req.id}
+                                    """.trimIndent()
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun CreateEmergencyDialog(
-    onDismiss: () -> Unit,
-    onCreated: () -> Unit
-) {
-    val coroutineScope = rememberCoroutineScope()
-    val apiRepo = remember { ApiRepository.getInstance() }
-
-    var patientName by remember { mutableStateOf("") }
-    var hospital by remember { mutableStateOf("") }
-    var bloodGroup by remember { mutableStateOf("O+") }
-    var unitsRequired by remember { mutableStateOf(1) }
-    var urgency by remember { mutableStateOf("CRITICAL") }
-    var contactNumber by remember { mutableStateOf("") }
-    var hospitalAddress by remember { mutableStateOf("") }
-    var isSubmitting by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var expandedBloodDropdown by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Broadcast Emergency SOS", fontWeight = FontWeight.Bold, color = BrandCrimson) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                errorMessage?.let {
-                    Text(text = it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-
-                OutlinedTextField(
-                    value = patientName,
-                    onValueChange = { patientName = it },
-                    label = { Text("Patient Full Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = hospital,
-                    onValueChange = { hospital = it },
-                    label = { Text("Hospital Name (e.g. AIIMS)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // Blood Group Dropdown
-                ExposedDropdownMenuBox(
-                    expanded = expandedBloodDropdown,
-                    onExpandedChange = { expandedBloodDropdown = !expandedBloodDropdown },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = bloodGroup,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Blood Group Needed") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedBloodDropdown) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = expandedBloodDropdown,
-                        onDismissRequest = { expandedBloodDropdown = false }
-                    ) {
-                        BloodGroup.ALL.forEach { bg ->
-                            DropdownMenuItem(
-                                text = { Text(bg, fontWeight = FontWeight.Bold) },
-                                onClick = {
-                                    bloodGroup = bg
-                                    expandedBloodDropdown = false
+                                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                        putExtra(Intent.EXTRA_TEXT, shareBody)
+                                        type = "text/plain"
+                                    }
+                                    context.startActivity(Intent.createChooser(sendIntent, "Broadcast Emergency SOS"))
                                 }
                             )
                         }
                     }
                 }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Units Required:", modifier = Modifier.weight(1f))
-                    IconButton(onClick = { if (unitsRequired > 1) unitsRequired-- }) {
-                        Icon(Icons.Default.Remove, contentDescription = "Decrease")
-                    }
-                    Text("$unitsRequired", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    IconButton(onClick = { if (unitsRequired < 10) unitsRequired++ }) {
-                        Icon(Icons.Default.Add, contentDescription = "Increase")
-                    }
-                }
-
-                OutlinedTextField(
-                    value = contactNumber,
-                    onValueChange = { contactNumber = it },
-                    label = { Text("Attendant Contact Phone") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = hospitalAddress,
-                    onValueChange = { hospitalAddress = it },
-                    label = { Text("Hospital Address") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (patientName.isBlank() || hospital.isBlank() || contactNumber.isBlank()) {
-                        errorMessage = "Please enter patient name, hospital, and phone"
-                        return@Button
-                    }
-                    isSubmitting = true
-                    coroutineScope.launch {
-                        when (val res = apiRepo.createEmergency(
-                            patientName = patientName.trim(),
-                            hospital = hospital.trim(),
-                            bloodGroup = bloodGroup,
-                            unitsRequired = unitsRequired,
-                            urgency = urgency,
-                            contactNumber = contactNumber.trim(),
-                            hospitalAddress = hospitalAddress.trim(),
-                            lat = 20.2289,
-                            lng = 85.7770
-                        )) {
-                            is NetworkResult.Success -> {
-                                isSubmitting = false
-                                onCreated()
-                            }
-                            is NetworkResult.Error -> {
-                                isSubmitting = false
-                                errorMessage = res.message
-                            }
-                            is NetworkResult.Loading -> {}
-                        }
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
-                enabled = !isSubmitting
-            ) {
-                if (isSubmitting) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                } else {
-                    Text("Broadcast Now")
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
             }
         }
-    )
+    }
+}
+
+@Composable
+fun EmergencyItemCard(
+    request: EmergencyRequest,
+    onClick: () -> Unit,
+    onShare: (() -> Unit)? = null
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Left Column: Blood Group Avatar Badge
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = BrandCrimson,
+                modifier = Modifier.size(46.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = request.bloodGroup,
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            // Middle Column: Patient, Hospital Location & Units Needed
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = request.patientName.ifBlank { "Patient in Need" },
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        Icons.Default.LocalHospital,
+                        contentDescription = null,
+                        tint = BrandCrimson,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "${request.hospital.ifBlank { "Hospital" }} • ${request.city.ifBlank { "Odisha" }}",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
+
+                Text(
+                    text = "${request.unitsRequired} ${if (request.unitsRequired == 1) "Unit" else "Units"} Needed • Voluntary",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            // Right Column: Urgency Chip & Compact Respond Action + Share
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = if (request.isCritical) MaterialTheme.colorScheme.errorContainer else BrandCrimson.copy(alpha = 0.12f)
+                ) {
+                    Text(
+                        text = request.urgency.uppercase(),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        color = if (request.isCritical) MaterialTheme.colorScheme.error else BrandCrimson,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (onShare != null) {
+                        IconButton(
+                            onClick = onShare,
+                            modifier = Modifier.size(22.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Share,
+                                contentDescription = "Share SOS",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    Text(
+                        text = "Respond",
+                        fontWeight = FontWeight.Bold,
+                        color = BrandCrimson,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Spacer(modifier = Modifier.width(2.dp))
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = BrandCrimson,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+        }
+    }
 }

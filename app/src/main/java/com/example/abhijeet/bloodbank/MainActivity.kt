@@ -1,30 +1,241 @@
 package com.example.abhijeet.bloodbank
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import com.example.abhijeet.bloodbank.data.repository.ApiRepository
 import com.example.abhijeet.bloodbank.data.repository.DataManager
 import com.example.abhijeet.bloodbank.ui.navigation.LifeShareNavHost
+import com.example.abhijeet.bloodbank.ui.navigation.Screen
+import com.example.abhijeet.bloodbank.ui.theme.BrandCrimson
 import com.example.abhijeet.bloodbank.ui.theme.LifeShareTheme
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
+
+    private var activeNavController: NavHostController? = null
+    private var isNetworkAvailableState = mutableStateOf(true)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        val dataManager = DataManager.getInstance(this)
-        val amoledPref = dataManager.darkModePreference == "AMOLED"
+        // Initialize 4 high-priority notification channels
+        NotificationHelper.createNotificationChannels(this)
+
+        // Register Network Connectivity Callback
+        registerNetworkCallback()
+
+        // Fetch FCM Device Token proactively
+        fetchAndRegisterFcmToken()
 
         setContent {
-            LifeShareTheme(
-                amoledMode = amoledPref
-            ) {
-                val navController = rememberNavController()
-                LifeShareNavHost(navController = navController)
+            val dataManager = remember { DataManager.getInstance(this) }
+            val themePref by dataManager.darkModePreferenceFlow.collectAsState(initial = dataManager.darkModePreference)
+            val isSystemDark = isSystemInDarkTheme()
+            val isDark = when (themePref) {
+                "DARK", "AMOLED" -> true
+                "LIGHT" -> false
+                else -> isSystemDark
             }
+            val isAmoled = themePref == "AMOLED"
+
+            val isOnline by isNetworkAvailableState
+            val navController = rememberNavController()
+            activeNavController = navController
+
+            // Request Core Runtime Permissions (Location & Notifications on startup)
+            val permissionsLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestMultiplePermissions()
+            ) { permissionsMap ->
+                permissionsMap.forEach { (perm, isGranted) ->
+                    Log.d("LifeShareAuth", "Permission $perm granted: $isGranted")
+                }
+            }
+
+            LaunchedEffect(Unit) {
+                val neededPermissions = mutableListOf<String>()
+
+                val hasFineLocation = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val hasCoarseLocation = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                if (!hasFineLocation && !hasCoarseLocation) {
+                    neededPermissions.add(Manifest.permission.ACCESS_FINE_LOCATION)
+                    neededPermissions.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val hasPostNotifications = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                    if (!hasPostNotifications) {
+                        neededPermissions.add(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+
+                if (neededPermissions.isNotEmpty()) {
+                    permissionsLauncher.launch(neededPermissions.toTypedArray())
+                }
+
+                // Handle intent deep linking on cold start
+                handleNotificationIntent(intent, navController)
+            }
+
+            LifeShareTheme(
+                darkTheme = isDark,
+                dynamicColor = false,
+                amoledMode = isAmoled
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // Global Offline Banner
+                    AnimatedVisibility(
+                        visible = !isOnline,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Surface(
+                            color = BrandCrimson,
+                            contentColor = Color.White,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                                    .statusBarsPadding(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(Icons.Default.CloudOff, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "No Internet Connection • Serving cached offline data",
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+
+                    Box(modifier = Modifier.weight(1f)) {
+                        LifeShareNavHost(navController = navController)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        activeNavController?.let { nc ->
+            handleNotificationIntent(intent, nc)
+        }
+    }
+
+    private fun handleNotificationIntent(intent: Intent?, navController: NavHostController) {
+        if (intent == null) return
+        val emergencyId = intent.getStringExtra("emergency_id") ?: intent.getStringExtra("requestId")
+        val certificateId = intent.getStringExtra("certificate_id") ?: intent.getStringExtra("certificateId")
+        val dataUri = intent.data
+
+        if (!emergencyId.isNullOrBlank()) {
+            val isTracking = intent.getBooleanExtra("is_tracking", false) || dataUri?.toString()?.contains("track") == true
+            val isChat = intent.getBooleanExtra("is_chat", false) || dataUri?.toString()?.contains("chat") == true
+
+            if (isTracking) {
+                navController.navigate(Screen.LiveDonorTracking.createRoute(emergencyId))
+            } else if (isChat) {
+                navController.navigate(Screen.EmergencyChat.createRoute(emergencyId))
+            } else {
+                navController.navigate(Screen.EmergencyDetail.createRoute(emergencyId))
+            }
+        } else if (!certificateId.isNullOrBlank()) {
+            navController.navigate(Screen.DonationCertificate.createRoute(certificateId))
+        } else if (dataUri != null) {
+            val uriStr = dataUri.toString()
+            if (uriStr.contains("coordinator")) {
+                navController.navigate(Screen.CoordinatorVerification.route)
+            } else if (uriStr.contains("history")) {
+                navController.navigate(Screen.DonationHistory.route)
+            } else if (uriStr.contains("notifications")) {
+                navController.navigate(Screen.NotificationCenter.route)
+            }
+        }
+    }
+
+    private fun registerNetworkCallback() {
+        val connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        val networkRequest = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build()
+
+        val activeNetwork = connectivityManager.activeNetwork
+        val caps = connectivityManager.getNetworkCapabilities(activeNetwork)
+        isNetworkAvailableState.value = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+
+        connectivityManager.registerNetworkCallback(networkRequest, object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                runOnUiThread { isNetworkAvailableState.value = true }
+            }
+
+            override fun onLost(network: Network) {
+                runOnUiThread { isNetworkAvailableState.value = false }
+            }
+        })
+    }
+
+    private fun fetchAndRegisterFcmToken() {
+        try {
+            FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+                if (task.isSuccessful) {
+                    val token = task.result
+                    Log.d("LifeShareFCM", "Proactive FCM Registration Token: $token")
+                    val dataManager = DataManager.getInstance(this)
+                    dataManager.fcmToken = token
+
+                    lifecycleScope.launch {
+                        val authToken = dataManager.authToken
+                        if (dataManager.isLoggedIn && !authToken.isNullOrBlank()) {
+                            val api = ApiRepository.getInstance()
+                            api.tokenProvider = { authToken }
+                            api.registerDeviceToken(token)
+                        }
+                    }
+                } else {
+                    Log.w("LifeShareFCM", "Fetching FCM registration token failed", task.exception)
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("LifeShareFCM", "Firebase unavailable or not configured", e)
         }
     }
 }

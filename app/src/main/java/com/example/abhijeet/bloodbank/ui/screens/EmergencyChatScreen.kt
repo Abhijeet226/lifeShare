@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -43,37 +45,117 @@ fun EmergencyChatScreen(
     val coroutineScope = rememberCoroutineScope()
     val apiRepo = remember { ApiRepository.getInstance() }
     val dataManager = remember { DataManager.getInstance(context) }
+    val currentUser = remember { dataManager.getCurrentUser() }
+    val currentUserId = currentUser?.id.orEmpty()
+    val currentUserName = currentUser?.name.orEmpty()
+
     val haptic = LocalHapticFeedback.current
     val listState = rememberLazyListState()
 
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
     var fleetTracking by remember { mutableStateOf<EmergencyTrackingResponse?>(null) }
     var inputText by remember { mutableStateOf("") }
-    var isSending by remember { mutableStateOf(false) }
+    var isOffline by remember { mutableStateOf(false) }
+    var isInitialScrolled by remember { mutableStateOf(false) }
     val offlineQueue = remember { mutableStateListOf<ChatMessage>() }
 
-    // Polling loop for messages and fleet tracking
+    // Proactively initialize token for API repository
+    LaunchedEffect(Unit) {
+        val token = dataManager.authToken
+        if (!token.isNullOrBlank()) {
+            apiRepo.tokenProvider = { token }
+        }
+    }
+
+    // Helper to check if a NetworkResult.Error is a genuine socket/network failure
+    fun isRealNetworkFailure(error: NetworkResult.Error): Boolean {
+        val msg = error.message.orEmpty()
+        return error.statusCode == -1 ||
+                error.statusCode == null ||
+                msg.contains("connection", ignoreCase = true) ||
+                msg.contains("timeout", ignoreCase = true) ||
+                msg.contains("network", ignoreCase = true) ||
+                msg.contains("failed to connect", ignoreCase = true) ||
+                msg.contains("unreachable", ignoreCase = true)
+    }
+
+    // Safe Polling Loop for Server Messages & Live Fleet Status
     LaunchedEffect(emergencyId) {
+        if (emergencyId.isBlank()) return@LaunchedEffect
+
         while (true) {
+            val token = dataManager.authToken
+            if (!token.isNullOrBlank()) {
+                apiRepo.tokenProvider = { token }
+            }
+
             // 1. Fetch Chat Messages
             when (val chatRes = apiRepo.getChatHistory(emergencyId)) {
                 is NetworkResult.Success -> {
-                    if (chatRes.data.messages.size != messages.size) {
-                        messages = chatRes.data.messages
-                        if (messages.isNotEmpty()) {
-                            listState.animateScrollToItem(messages.size - 1)
+                    val isRecoveringFromOffline = isOffline
+                    isOffline = false
+                    val serverMessages = chatRes.data.messages.orEmpty()
+
+                    // Deduplicate with pending offline queue
+                    val pendingList = offlineQueue.toList()
+                    val combined = ArrayList<ChatMessage>()
+                    combined.addAll(serverMessages)
+                    pendingList.forEach { pending ->
+                        // Add only if server doesn't already have identical text from sender
+                        if (serverMessages.none { it.senderId.orEmpty() == pending.senderId.orEmpty() && it.messageText.orEmpty() == pending.messageText.orEmpty() }) {
+                            combined.add(pending)
                         }
                     }
-                    // Flush offline queue if needed
-                    if (offlineQueue.isNotEmpty()) {
-                        val pending = offlineQueue.toList()
+                    messages = combined
+
+                    // Scroll to bottom on initial load
+                    if (!isInitialScrolled && messages.isNotEmpty()) {
+                        isInitialScrolled = true
+                        try {
+                            listState.scrollToItem(messages.size - 1)
+                        } catch (e: Exception) {}
+                    }
+
+                    // Flush pending offline queue if reconnected
+                    if (isRecoveringFromOffline && pendingList.isNotEmpty()) {
+                        val toSend = ArrayList(pendingList)
                         offlineQueue.clear()
-                        pending.forEach { msg ->
-                            apiRepo.sendChatMessage(emergencyId, msg.messageText, msg.messageType)
+                        for (pendingMsg in toSend) {
+                            try {
+                                val pText = pendingMsg.messageText.orEmpty()
+                                val pType = pendingMsg.messageType.orEmpty().ifBlank { "TEXT" }
+                                val sendRes = if (pType == "MILESTONE") {
+                                    apiRepo.sendEtaUpdate(
+                                        emergencyId = emergencyId,
+                                        etaMinutes = null,
+                                        lat = pendingMsg.latitude,
+                                        lng = pendingMsg.longitude,
+                                        customStatus = pText
+                                    )
+                                } else {
+                                    apiRepo.sendChatMessage(emergencyId, pText, pType)
+                                }
+                                if (sendRes is NetworkResult.Error && isRealNetworkFailure(sendRes)) {
+                                    offlineQueue.add(pendingMsg)
+                                }
+                            } catch (e: Exception) {
+                                offlineQueue.add(pendingMsg)
+                            }
                         }
                     }
                 }
-                else -> {}
+                is NetworkResult.Error -> {
+                    if (isRealNetworkFailure(chatRes)) {
+                        isOffline = true
+                    } else if (chatRes.statusCode == 404) {
+                        // Empty chatroom on server
+                        isOffline = false
+                        messages = offlineQueue.toList()
+                    } else {
+                        isOffline = false
+                    }
+                }
+                is NetworkResult.Loading -> {}
             }
 
             // 2. Fetch Multi-Donor Fleet Tracking
@@ -84,35 +166,113 @@ fun EmergencyChatScreen(
                 else -> {}
             }
 
-            delay(3500) // 3.5s polling
+            delay(3500) // 3.5s periodic polling interval
         }
     }
 
-    fun sendMessage(text: String, type: String = "TEXT") {
-        if (text.isBlank()) return
+    // Function to send custom text message
+    fun sendTextMessage(text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isBlank()) return
+        val senderDisplayName = if (currentUserName.isNotBlank()) currentUserName else "Me"
         val optimisticMsg = ChatMessage(
-            id = "temp_${System.currentTimeMillis()}",
+            id = "pending_${System.currentTimeMillis()}",
             emergencyId = emergencyId,
-            senderName = dataManager.getCurrentUser()?.name ?: "Me",
-            messageText = text,
-            messageType = type,
-            isMine = true,
-            isPending = false
+            senderId = currentUserId,
+            senderName = senderDisplayName,
+            senderRole = currentUser?.role.orEmpty().ifBlank { "DONOR" },
+            messageText = trimmed,
+            messageType = "TEXT",
+            isSelf = true,
+            isPending = true
         )
+
         messages = messages + optimisticMsg
         inputText = ""
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
 
         coroutineScope.launch {
-            if (messages.isNotEmpty()) {
-                listState.animateScrollToItem(messages.size - 1)
-            }
-            when (val res = apiRepo.sendChatMessage(emergencyId, text, type)) {
+            try {
+                if (messages.isNotEmpty()) {
+                    listState.scrollToItem(messages.size - 1)
+                }
+            } catch (e: Exception) {}
+
+            when (val res = apiRepo.sendChatMessage(emergencyId, trimmed, "TEXT")) {
                 is NetworkResult.Success -> {
-                    // Update successfully
+                    isOffline = false
+                    val refreshed = apiRepo.getChatHistory(emergencyId)
+                    if (refreshed is NetworkResult.Success) {
+                        messages = refreshed.data.messages.orEmpty() + offlineQueue.toList()
+                    }
                 }
                 is NetworkResult.Error -> {
-                    offlineQueue.add(optimisticMsg)
-                    Toast.makeText(context, "Network offline: Message staged for auto-resend", Toast.LENGTH_SHORT).show()
+                    if (isRealNetworkFailure(res)) {
+                        isOffline = true
+                        offlineQueue.add(optimisticMsg)
+                        Toast.makeText(context, "Network offline: Message queued for auto-sync", Toast.LENGTH_SHORT).show()
+                    } else {
+                        isOffline = false
+                        messages = messages.filter { it.id != optimisticMsg.id }
+                        Toast.makeText(context, res.message.orEmpty(), Toast.LENGTH_SHORT).show()
+                    }
+                }
+                is NetworkResult.Loading -> {}
+            }
+        }
+    }
+
+    // Function to send quick milestone status chip
+    fun sendMilestoneAction(action: MilestoneAction) {
+        val senderDisplayName = if (currentUserName.isNotBlank()) currentUserName else "Me"
+        val userLoc = dataManager.getLastKnownLocation()
+        val optimisticMsg = ChatMessage(
+            id = "milestone_${System.currentTimeMillis()}",
+            emergencyId = emergencyId,
+            senderId = currentUserId,
+            senderName = senderDisplayName,
+            senderRole = currentUser?.role.orEmpty().ifBlank { "DONOR" },
+            messageText = action.text,
+            messageType = "MILESTONE",
+            latitude = userLoc?.first,
+            longitude = userLoc?.second,
+            isSelf = true,
+            isPending = true
+        )
+
+        messages = messages + optimisticMsg
+
+        coroutineScope.launch {
+            try {
+                if (messages.isNotEmpty()) {
+                    listState.scrollToItem(messages.size - 1)
+                }
+            } catch (e: Exception) {}
+
+            when (val res = apiRepo.sendEtaUpdate(
+                emergencyId = emergencyId,
+                etaMinutes = null,
+                lat = userLoc?.first,
+                lng = userLoc?.second,
+                customStatus = action.text
+            )) {
+                is NetworkResult.Success -> {
+                    isOffline = false
+                    val refreshed = apiRepo.getChatHistory(emergencyId)
+                    if (refreshed is NetworkResult.Success) {
+                        messages = refreshed.data.messages.orEmpty() + offlineQueue.toList()
+                    }
+                }
+                is NetworkResult.Error -> {
+                    if (isRealNetworkFailure(res)) {
+                        isOffline = true
+                        offlineQueue.add(optimisticMsg)
+                        Toast.makeText(context, "Network offline: Milestone queued for auto-sync", Toast.LENGTH_SHORT).show()
+                    } else {
+                        isOffline = false
+                        messages = messages.filter { it.id != optimisticMsg.id }
+                        Toast.makeText(context, res.message.orEmpty(), Toast.LENGTH_SHORT).show()
+                    }
                 }
                 is NetworkResult.Loading -> {}
             }
@@ -121,24 +281,46 @@ fun EmergencyChatScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("Emergency Coordination Room", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                        Text("Live volunteer timeline & status", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxWidth().statusBarsPadding()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onNavigateBack, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(20.dp))
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
+                            Text(
+                                text = "Coordination Room",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (isOffline) "⚠️ Offline (Queued)" else "Live coordination",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                color = if (isOffline) BrandCrimson else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
                     }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { onNavigateToTracking(emergencyId) }) {
-                        Icon(Icons.Default.Map, contentDescription = "Map Tracking", tint = BrandCrimson)
+                    IconButton(onClick = { onNavigateToTracking(emergencyId) }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.Map, contentDescription = "Map Tracking", tint = BrandCrimson, modifier = Modifier.size(20.dp))
                     }
                 }
-            )
+            }
         }
     ) { padding ->
         Column(
@@ -147,8 +329,38 @@ fun EmergencyChatScreen(
                 .padding(padding)
                 .background(MaterialTheme.colorScheme.background)
         ) {
+            // Offline Warning Strip
+            AnimatedVisibility(
+                visible = isOffline,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                Surface(
+                    color = BrandCrimson.copy(alpha = 0.12f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.CloudOff, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            "Network offline: Status & messages will automatically sync once connected.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = BrandCrimson
+                        )
+                    }
+                }
+            }
+
             // Pinned Multi-Donor Live Fleet Ticker Banner
-            val activeEnRoute = fleetTracking?.donors?.filter { it.journeyStatus == "TRAVELLING" || it.journeyStatus == "ACCEPTED" } ?: emptyList()
+            val donorsList = fleetTracking?.donors.orEmpty()
+            val activeEnRoute = donorsList.filter {
+                val s = it.journeyStatus.orEmpty().uppercase()
+                s == "TRAVELLING" || s == "ACCEPTED"
+            }
+
             AnimatedVisibility(
                 visible = activeEnRoute.isNotEmpty(),
                 enter = fadeIn() + expandVertically(),
@@ -167,28 +379,35 @@ fun EmergencyChatScreen(
                         modifier = Modifier.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("🚗", fontSize = 20.sp)
+                        Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             if (activeEnRoute.size == 1) {
                                 val d = activeEnRoute.first()
+                                val donorName = d.name.orEmpty().ifBlank { "Donor" }
+                                val bloodGrp = d.bloodGroup.orEmpty().ifBlank { "Blood" }
+                                val eta = d.etaMinutes
+                                val dist = d.distanceKm
                                 Text(
-                                    text = "En Route: ${d.name} (${d.bloodGroup})",
+                                    text = "En Route: $donorName ($bloodGrp)",
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                                 Text(
-                                    text = "~${d.etaMinutes}m away • ${String.format("%.1f km", d.distanceKm)} (Tap to view map)",
+                                    text = "~${eta}m away • ${String.format("%.1f km", dist)} (Tap for Live Map)",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                                 )
                             } else {
                                 Text(
-                                    text = "Fleet Transit (${activeEnRoute.size} Donors En Route)",
+                                    text = "Fleet Radar (${activeEnRoute.size} Donors En Route)",
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
-                                val summary = activeEnRoute.sortedBy { it.etaMinutes }.joinToString(" • ") { "${it.name.split(" ")[0]} ~${it.etaMinutes}m" }
+                                val summary = activeEnRoute.sortedBy { it.etaMinutes }.joinToString(" • ") { donor ->
+                                    val firstName = donor.name.orEmpty().split(" ").firstOrNull().orEmpty().ifBlank { "Donor" }
+                                    "$firstName ~${donor.etaMinutes}m"
+                                }
                                 Text(
                                     text = "$summary (Tap for Live Map)",
                                     style = MaterialTheme.typography.bodySmall,
@@ -201,18 +420,101 @@ fun EmergencyChatScreen(
                 }
             }
 
-            // Chat Messages Feed
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                state = listState,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(vertical = 8.dp)
-            ) {
-                itemsIndexed(messages, key = { index, msg -> if (msg.id.isNotBlank()) "${msg.id}_$index" else "msg_$index" }) { _, msg ->
-                    ChatBubble(message = msg)
+            // Chat Messages Feed or Empty State Hero
+            if (messages.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xFFE8F5E9),
+                                modifier = Modifier.size(56.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Default.VerifiedUser,
+                                        contentDescription = null,
+                                        tint = Color(0xFF2E7D32),
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "Emergency Coordination Room",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                            Text(
+                                text = "Direct instant channel between Requester, Responding Donors, and Hospital Desk. All updates sync in real time.",
+                                style = MaterialTheme.typography.bodySmall,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Default.TouchApp,
+                                        contentDescription = null,
+                                        tint = BrandCrimson,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Tap a milestone status below to notify the team instantly",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    state = listState,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(vertical = 8.dp)
+                ) {
+                    itemsIndexed(
+                        items = messages,
+                        key = { index, msg ->
+                            val mId = msg.id.orEmpty()
+                            val mTime = msg.createdAt.orEmpty()
+                            if (mId.isNotBlank()) "${mId}_$index" else "msg_${mTime}_$index"
+                        }
+                    ) { _, msg ->
+                        ChatBubble(
+                            message = msg,
+                            currentUserId = currentUserId,
+                            currentUserName = currentUserName
+                        )
+                    }
                 }
             }
 
@@ -220,20 +522,49 @@ fun EmergencyChatScreen(
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                    .padding(vertical = 6.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp),
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(MilestoneAction.ALL) { action ->
-                    SuggestionChip(
-                        onClick = {
+                items(MilestoneAction.ALL, key = { it.id }) { action ->
+                    val (bgColor, textColor, borderColor) = when (action.id) {
+                        "on_way" -> Triple(Color(0xFFE8F5E9), Color(0xFF1B5E20), Color(0xFFA5D6A7))
+                        "in_traffic" -> Triple(Color(0xFFFFF3E0), Color(0xFFE65100), Color(0xFFFFCC80))
+                        "reached_gate" -> Triple(Color(0xFFE0F2F1), Color(0xFF00695C), Color(0xFF80CBC4))
+                        "at_desk" -> Triple(Color(0xFFE8EAF6), Color(0xFF283593), Color(0xFF9FA8DA))
+                        "which_ward" -> Triple(Color(0xFFF3E5F5), Color(0xFF6A1B9A), Color(0xFFCE93D8))
+                        "started" -> Triple(BrandCrimsonContainer, BrandCrimson, BrandCrimson.copy(alpha = 0.35f))
+                        else -> Triple(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = bgColor,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+                        modifier = Modifier.clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            sendMessage(action.text, "MILESTONE")
-                        },
-                        label = { Text("${action.iconEmoji} ${action.label}", fontSize = 12.sp) },
-                        shape = RoundedCornerShape(14.dp)
-                    )
+                            sendMilestoneAction(action)
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.NearMe,
+                                contentDescription = null,
+                                tint = textColor,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = action.label,
+                                color = textColor,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
 
@@ -260,12 +591,12 @@ fun EmergencyChatScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     IconButton(
                         onClick = {
-                            sendMessage(inputText.trim())
+                            sendTextMessage(inputText)
                         },
                         colors = IconButtonDefaults.iconButtonColors(containerColor = BrandCrimson),
                         modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(Icons.Default.Send, contentDescription = "Send", tint = Color.White)
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.White)
                     }
                 }
             }
@@ -274,36 +605,132 @@ fun EmergencyChatScreen(
 }
 
 @Composable
-fun ChatBubble(message: ChatMessage) {
-    val isMine = message.isMine || message.senderName == "Me"
-    val isMilestone = message.messageType == "MILESTONE" || message.messageType == "STATUS_CHANGE"
+fun ChatBubble(
+    message: ChatMessage,
+    currentUserId: String = "",
+    currentUserName: String = ""
+) {
+    val sId = message.senderId.orEmpty()
+    val sName = message.senderName.orEmpty().ifBlank { "User" }
+    val sRole = message.senderRole.orEmpty()
+    val sText = message.messageText.orEmpty()
+    val sType = message.messageType.orEmpty().uppercase()
+
+    // Robust Multi-Factor Self-Determination
+    val isMine = message.isSelf ||
+            message.isMine ||
+            (currentUserId.isNotBlank() && sId.isNotBlank() && sId.equals(currentUserId, ignoreCase = true)) ||
+            (currentUserName.isNotBlank() && sName.equals(currentUserName, ignoreCase = true)) ||
+            sName.equals("Me", ignoreCase = true)
+
+    val isMilestone = sType == "MILESTONE" || sType == "STATUS_CHANGE" || sType == "ETA_UPDATE"
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = if (isMilestone) Alignment.CenterHorizontally else if (isMine) Alignment.End else Alignment.Start
+        horizontalAlignment = if (isMine) Alignment.End else Alignment.Start
     ) {
         if (isMilestone) {
+            // Milestone / Quick Status Message
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier.padding(vertical = 4.dp)
+                shape = RoundedCornerShape(
+                    topStart = 16.dp,
+                    topEnd = 16.dp,
+                    bottomStart = if (isMine) 16.dp else 4.dp,
+                    bottomEnd = if (isMine) 4.dp else 16.dp
+                ),
+                color = if (isMine) BrandCrimson else MaterialTheme.colorScheme.secondaryContainer,
+                shadowElevation = 1.dp
             ) {
-                Text(
-                    text = "${message.senderName}: ${message.messageText}",
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.NearMe,
+                        contentDescription = null,
+                        tint = if (isMine) Color.White else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        if (!isMine && sName.isNotBlank()) {
+                            Text(
+                                text = if (sRole.isNotBlank()) "$sName ($sRole)" else sName,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                        }
+                        Text(
+                            text = sText,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = if (isMine) Color.White else MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        if (message.isPending) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(top = 2.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Schedule,
+                                    contentDescription = "Pending Sync",
+                                    tint = if (isMine) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = "Queued",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                    color = if (isMine) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline
+                                )
+                            }
+                        }
+                    }
+                }
             }
         } else {
+            // Standard User Message Bubble
             if (!isMine) {
-                Text(
-                    text = message.senderName,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(start = 8.dp, bottom = 2.dp)
-                )
+                ) {
+                    Text(
+                        text = sName,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (sRole.isNotBlank()) {
+                        val roleBg = when (sRole.uppercase()) {
+                            "REQUESTER" -> BrandCrimson.copy(alpha = 0.15f)
+                            "DONOR" -> Color(0xFF00796B).copy(alpha = 0.15f)
+                            "COORDINATOR" -> Color(0xFF303F9F).copy(alpha = 0.15f)
+                            "ADMIN" -> Color(0xFF7B1FA2).copy(alpha = 0.15f)
+                            else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                        }
+                        val roleText = when (sRole.uppercase()) {
+                            "REQUESTER" -> BrandCrimson
+                            "DONOR" -> Color(0xFF00796B)
+                            "COORDINATOR" -> Color(0xFF303F9F)
+                            "ADMIN" -> Color(0xFF7B1FA2)
+                            else -> MaterialTheme.colorScheme.primary
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = roleBg
+                        ) {
+                            Text(
+                                text = sRole,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                color = roleText,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
             }
+
             Surface(
                 shape = RoundedCornerShape(
                     topStart = 16.dp,
@@ -314,12 +741,33 @@ fun ChatBubble(message: ChatMessage) {
                 color = if (isMine) BrandCrimson else MaterialTheme.colorScheme.surfaceVariant,
                 shadowElevation = 1.dp
             ) {
-                Text(
-                    text = message.messageText,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Text(
+                        text = sText,
+                        color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+
+                    if (message.isPending) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 2.dp).align(Alignment.End)
+                        ) {
+                            Icon(
+                                Icons.Default.Schedule,
+                                contentDescription = "Pending Sync",
+                                tint = if (isMine) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = "Queued",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = if (isMine) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline
+                            )
+                        }
+                    }
+                }
             }
         }
     }

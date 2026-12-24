@@ -12,19 +12,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.abhijeet.bloodbank.data.model.BloodGroup
 import com.example.abhijeet.bloodbank.data.model.NetworkResult
 import com.example.abhijeet.bloodbank.data.model.UserProfile
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
+import com.example.abhijeet.bloodbank.data.repository.LocationHelper
+import com.example.abhijeet.bloodbank.ui.components.ShimmerDonorRow
 import com.example.abhijeet.bloodbank.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -34,38 +40,73 @@ fun SearchScreen() {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val apiRepo = remember { ApiRepository.getInstance() }
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(rememberTopAppBarState())
 
+    // Donor Search State
     var selectedGroup by remember { mutableStateOf("All") }
+    var selectedRadiusKm by remember { mutableStateOf<Int?>(25) } // null = Any, 5, 10, 25, 50
     var cityQuery by remember { mutableStateOf("") }
     var donors by remember { mutableStateOf<List<UserProfile>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(false) }
+    var isDonorsLoading by remember { mutableStateOf(false) }
 
-    fun performSearch() {
-        isLoading = true
+    fun performDonorSearch() {
+        isDonorsLoading = true
         coroutineScope.launch {
             val bgParam = if (selectedGroup == "All") null else selectedGroup
             val cityParam = if (cityQuery.isBlank()) null else cityQuery.trim()
+
+            // Geospatial radius search if radius is set and no specific text is typed
+            if (selectedRadiusKm != null && cityParam == null) {
+                val coords = LocationHelper.getCurrentLocation(context)
+                if (coords != null) {
+                    when (val res = apiRepo.getNearbyDonors(coords.first, coords.second, selectedRadiusKm!! * 1000, bgParam)) {
+                        is NetworkResult.Success -> {
+                            donors = res.data
+                            isDonorsLoading = false
+                            return@launch
+                        }
+                        else -> {}
+                    }
+                }
+            }
+
+            // Fallback to text / standard query
             when (val res = apiRepo.searchDonors(bgParam, cityParam)) {
                 is NetworkResult.Success -> {
                     donors = res.data
-                    isLoading = false
+                    isDonorsLoading = false
                 }
                 else -> {
-                    isLoading = false
+                    isDonorsLoading = false
                 }
             }
         }
     }
 
-    LaunchedEffect(selectedGroup) {
-        performSearch()
+    LaunchedEffect(selectedGroup, selectedRadiusKm) {
+        performDonorSearch()
     }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Find Voluntary Donors", fontWeight = FontWeight.Bold) }
-            )
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxWidth().statusBarsPadding()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Find Voluntary Donors",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+            }
         }
     ) { padding ->
         Column(
@@ -73,38 +114,38 @@ fun SearchScreen() {
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // City search bar
+            // Search Text Field
             OutlinedTextField(
                 value = cityQuery,
                 onValueChange = {
                     cityQuery = it
-                    performSearch()
+                    performDonorSearch()
                 },
-                label = { Text("Search by City or Area") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                placeholder = { Text("Search by City or District in Odisha", fontSize = 12.sp) },
+                label = { Text("Search District in Odisha", fontSize = 12.sp) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
                 trailingIcon = {
                     if (cityQuery.isNotEmpty()) {
                         IconButton(onClick = {
                             cityQuery = ""
-                            performSearch()
+                            performDonorSearch()
                         }) {
                             Icon(Icons.Default.Clear, contentDescription = "Clear")
                         }
                     }
                 },
+                singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(16.dp),
-                singleLine = true
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 2.dp, bottom = 4.dp),
+                shape = RoundedCornerShape(14.dp)
             )
 
-            // Blood group filter pills
+            // Blood Group Filter Chips
             LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item {
@@ -112,143 +153,172 @@ fun SearchScreen() {
                         selected = selectedGroup == "All",
                         onClick = { selectedGroup = "All" },
                         label = { Text("All Groups") },
-                        shape = RoundedCornerShape(20.dp)
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = BrandCrimsonContainer,
+                            selectedLabelColor = BrandCrimson
+                        )
                     )
                 }
-                items(BloodGroup.ALL) { bg ->
+                val bloodGroupsList = listOf("A+", "B+", "O+", "AB+", "A-", "B-", "O-", "AB-")
+                items(bloodGroupsList) { bg ->
                     FilterChip(
                         selected = selectedGroup == bg,
                         onClick = { selectedGroup = bg },
-                        label = { Text(bg, fontWeight = FontWeight.Bold) },
-                        shape = RoundedCornerShape(20.dp),
+                        label = { Text(bg) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = BrandCrimson,
-                            selectedLabelColor = Color.White
+                            selectedContainerColor = BrandCrimsonContainer,
+                            selectedLabelColor = BrandCrimson
                         )
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            // Radius Filter Chips
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val radiusOptions = listOf(
+                    5 to "Within 5 km",
+                    10 to "Within 10 km",
+                    25 to "Within 25 km",
+                    50 to "Within 50 km",
+                    null to "All Odisha"
+                )
+                items(radiusOptions) { (rad, label) ->
+                    FilterChip(
+                        selected = selectedRadiusKm == rad,
+                        onClick = { selectedRadiusKm = rad },
+                        label = { Text(label, fontSize = 12.sp) },
+                        leadingIcon = {
+                            if (rad != null) Icon(Icons.Default.NearMe, contentDescription = null, modifier = Modifier.size(14.dp))
+                        }
+                    )
+                }
+            }
 
-            if (isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = BrandCrimson)
+            Spacer(modifier = Modifier.height(4.dp))
+
+            // Donors List
+            if (isDonorsLoading) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    repeat(4) { ShimmerDonorRow() }
                 }
             } else if (donors.isEmpty()) {
                 Box(
-                    modifier = Modifier.fillMaxSize().padding(32.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("🔍", fontSize = 36.sp)
+                        Icon(Icons.Outlined.PersonSearch, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(56.dp))
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text("No matching donors found", fontWeight = FontWeight.Bold)
-                        Text("Try selecting a different blood group or area.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                        Text("No Donors Found", fontWeight = FontWeight.Bold)
+                        Text(
+                            "Try widening your distance radius or changing blood group filters.",
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp
+                        )
                     }
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp)
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 80.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    item {
-                        Text(
-                            text = "${donors.size} available voluntary donors found",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    itemsIndexed(donors, key = { index, donor -> if (donor.id.isNotBlank()) "${donor.id}_$index" else "dn_$index" }) { _, donor ->
-                        DonorCard(
-                            donor = donor,
-                            onCall = {
-                                if (donor.mobileNumber.isNotBlank()) {
-                                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${donor.mobileNumber.trim()}"))
-                                    context.startActivity(intent)
+                    itemsIndexed(donors, key = { index, d -> if (d.id.isNotBlank()) "${d.id}_$index" else "dn_$index" }) { _, donor ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Blood Group Squircle Badge
+                                Surface(
+                                    modifier = Modifier.size(50.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = BrandCrimson,
+                                    shadowElevation = 2.dp
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(donor.bloodGroup, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                                    }
                                 }
-                            },
-                            onSms = {
+
+                                Spacer(modifier = Modifier.width(12.dp))
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = donor.name,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        if (donor.isVerified) {
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Icon(Icons.Default.Verified, contentDescription = "Verified", tint = StatusAvailable, modifier = Modifier.size(16.dp))
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(2.dp))
+                                        Text(
+                                            text = "${donor.location}, Odisha",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (donor.distanceKm > 0) {
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = "${String.format("%.1f", donor.distanceKm)} km away",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                // Clean Call Action Button
                                 if (donor.mobileNumber.isNotBlank()) {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("sms:${donor.mobileNumber.trim()}"))
-                                    context.startActivity(intent)
+                                    FilledTonalButton(
+                                        onClick = {
+                                            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${donor.mobileNumber}"))
+                                            context.startActivity(intent)
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = StatusAvailableContainer,
+                                            contentColor = StatusAvailable
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                                    ) {
+                                        Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Call", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false)
+                                    }
                                 }
                             }
-                        )
+                        }
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun DonorCard(
-    donor: UserProfile,
-    onCall: () -> Unit,
-    onSms: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                modifier = Modifier.size(48.dp),
-                shape = CircleShape,
-                color = BrandCrimson
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = donor.bloodGroup,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(16.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = donor.name,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "📍 ${donor.location}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (donor.totalDonations > 0) {
-                    Text(
-                        text = "🏆 ${donor.totalDonations} Donation(s) Completed",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = StatusAvailable
-                    )
-                }
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconButton(
-                    onClick = onCall,
-                    colors = IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                ) {
-                    Icon(Icons.Default.Phone, contentDescription = "Call", tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
-                IconButton(
-                    onClick = onSms,
-                    colors = IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                ) {
-                    Icon(Icons.Default.Message, contentDescription = "SMS", tint = MaterialTheme.colorScheme.onSecondaryContainer)
                 }
             }
         }

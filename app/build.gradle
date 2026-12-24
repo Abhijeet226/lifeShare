@@ -7,7 +7,8 @@ plugins {
 
 android {
     namespace 'com.example.abhijeet.bloodbank'
-    compileSdk 35
+    compileSdk 36
+    buildToolsVersion '36.0.0'
 
     defaultConfig {
         applicationId "com.example.abhijeet.bloodbank"
@@ -21,7 +22,8 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
@@ -37,6 +39,7 @@ android {
 
     buildFeatures {
         compose true
+        buildConfig true
     }
 }
 
@@ -87,8 +90,12 @@ dependencies {
     implementation 'com.google.android.material:material:1.12.0'
     implementation 'androidx.appcompat:appcompat:1.7.0'
 
-    // QR Code Generation
+    // Jetpack DataStore Preferences
+    implementation 'androidx.datastore:datastore-preferences:1.1.1'
+
+    // QR Code Generation & Embedded Scanner
     implementation 'com.google.zxing:core:3.5.3'
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
 
     // AndroidX Biometric Authentication
     implementation 'androidx.biometric:biometric:1.2.0-alpha05'

@@ -1,5 +1,12 @@
 package com.example.abhijeet.bloodbank.data.repository
 
+import android.annotation.SuppressLint
+import android.content.Context
+import android.location.Location
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
+import kotlinx.coroutines.tasks.await
 import kotlin.math.*
 
 object LocationHelper {
@@ -30,5 +37,26 @@ object LocationHelper {
      */
     fun estimateEtaMinutes(distKm: Double): Int {
         return max(5, round((distKm / 30.0) * 60).toInt())
+    }
+
+    /**
+     * Safely fetch current or last known device GPS coordinates
+     */
+    @SuppressLint("MissingPermission")
+    suspend fun getCurrentLocation(context: Context): Pair<Double, Double>? {
+        return try {
+            val fusedClient = LocationServices.getFusedLocationProviderClient(context)
+            val cts = CancellationTokenSource()
+            val location: Location? = fusedClient.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, cts.token).await()
+                ?: fusedClient.lastLocation.await()
+
+            if (location != null) {
+                Pair(location.latitude, location.longitude)
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            null
+        }
     }
 }

@@ -115,20 +115,38 @@ data class EmergencyDetailResponse(
  * Coordinator Verification Queue Item
  */
 data class PendingVerificationItem(
-    val responseId: String = "",
-    val requestId: String = "",
-    val patientName: String = "Patient",
-    val hospital: String = "Hospital",
-    val bloodGroup: String = "O+",
-    val unitsRequired: Int = 1,
-    val unitsFulfilled: Int = 0,
-    val donorId: String = "",
-    val donorName: String = "Voluntary Donor",
-    val donorMobile: String = "",
-    val donorBloodGroup: String = "O+",
-    val donorVerificationStatus: String = "UNVERIFIED",
-    val handshakeCode: String = "",
-    val arrivedAt: String = "",
-    val createdAt: String = "",
-    val status: String = "ARRIVED"
-)
+    val responseId: String? = "",
+    val requestId: String? = "",
+    val patientName: String? = "Patient",
+    val hospital: String? = "Hospital",
+    val bloodGroup: String? = "O+",
+    val unitsRequired: Int? = 1,
+    val unitsFulfilled: Int? = 0,
+    val donorId: String? = "",
+    val donorName: String? = "Voluntary Donor",
+    val donorMobile: String? = "",
+    val donorBloodGroup: String? = "O+",
+    val donorVerificationStatus: String? = "UNVERIFIED",
+    val handshakeCode: String? = "",
+    val arrivedAt: String? = "",
+    val createdAt: String? = "",
+    val status: String? = "ARRIVED"
+) {
+    val safeResponseId: String get() = responseId.orEmpty()
+    val safeRequestId: String get() = requestId.orEmpty()
+    val safePatientName: String get() = patientName?.takeIf { it.isNotBlank() } ?: "Patient"
+    val safeHospital: String get() = hospital?.takeIf { it.isNotBlank() } ?: "Hospital"
+    val safeBloodGroup: String get() = bloodGroup?.takeIf { it.isNotBlank() } ?: "O+"
+    val safeUnitsRequired: Int get() = unitsRequired ?: 1
+    val safeUnitsFulfilled: Int get() = unitsFulfilled ?: 0
+    val safeDonorId: String get() = donorId.orEmpty()
+    val safeDonorName: String get() = donorName?.takeIf { it.isNotBlank() } ?: "Voluntary Donor"
+    val safeDonorMobile: String get() = donorMobile.orEmpty()
+    val safeDonorBloodGroup: String get() = donorBloodGroup?.takeIf { it.isNotBlank() } ?: "O+"
+    val safeDonorVerificationStatus: String get() = donorVerificationStatus?.takeIf { it.isNotBlank() } ?: "UNVERIFIED"
+    val safeHandshakeCode: String get() = handshakeCode.orEmpty()
+    val safeArrivedAt: String get() = arrivedAt.orEmpty()
+    val safeCreatedAt: String get() = createdAt.orEmpty()
+    val safeStatus: String get() = status?.takeIf { it.isNotBlank() } ?: "ARRIVED"
+}
+

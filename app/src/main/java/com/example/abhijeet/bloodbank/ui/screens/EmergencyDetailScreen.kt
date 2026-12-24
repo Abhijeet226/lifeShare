@@ -3,18 +3,26 @@ package com.example.abhijeet.bloodbank.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import android.graphics.Bitmap
+import android.location.Location
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -23,7 +31,11 @@ import androidx.compose.ui.unit.sp
 import com.example.abhijeet.bloodbank.data.model.*
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
 import com.example.abhijeet.bloodbank.data.repository.DataManager
+import com.example.abhijeet.bloodbank.data.repository.LocationHelper
 import com.example.abhijeet.bloodbank.ui.theme.*
+import com.google.gson.JsonObject
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -39,10 +51,12 @@ fun EmergencyDetailScreen(
     val coroutineScope = rememberCoroutineScope()
     val apiRepo = remember { ApiRepository.getInstance() }
     val dataManager = remember { DataManager.getInstance(context) }
+    val currentUser = remember { dataManager.getCurrentUser() }
 
     var detailResponse by remember { mutableStateOf<EmergencyDetailResponse?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var isActionLoading by remember { mutableStateOf(false) }
+    var showCancelDialog by remember { mutableStateOf(false) }
 
     fun loadDetail() {
         coroutineScope.launch {
@@ -79,13 +93,73 @@ fun EmergencyDetailScreen(
         }
     }
 
+    var showFulfillDialog by remember { mutableStateOf(false) }
+
+    fun doFulfillEmergency() {
+        isActionLoading = true
+        coroutineScope.launch {
+            when (val res = apiRepo.resolveEmergency(emergencyId)) {
+                is NetworkResult.Success -> {
+                    isActionLoading = false
+                    Toast.makeText(context, "🎉 Emergency marked as Fulfilled! Thank you to all donors.", Toast.LENGTH_LONG).show()
+                    loadDetail()
+                }
+                is NetworkResult.Error -> {
+                    isActionLoading = false
+                    Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                }
+                is NetworkResult.Loading -> {}
+            }
+        }
+    }
+
+    fun doCancelEmergency() {
+        isActionLoading = true
+        coroutineScope.launch {
+            when (val res = apiRepo.cancelEmergency(emergencyId)) {
+                is NetworkResult.Success -> {
+                    isActionLoading = false
+                    Toast.makeText(context, "Emergency broadcast resolved/cancelled.", Toast.LENGTH_SHORT).show()
+                    onNavigateBack()
+                }
+                is NetworkResult.Error -> {
+                    isActionLoading = false
+                    Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                }
+                is NetworkResult.Loading -> {}
+            }
+        }
+    }
+
+    fun shareEmergencySos(em: EmergencyRequest) {
+        val shareBody = """
+            🚨 URGENT: Voluntary Blood Needed!
+            Patient: ${em.patientName}
+            Blood Group: ${em.bloodGroup} (Transfusion Required)
+            Units Needed: ${em.unitsRequired} Unit(s)
+            Hospital: ${em.hospital}
+            Address: ${em.hospitalAddress.ifBlank { em.city }}
+            Urgency: ${em.urgency}
+            
+            Respond or coordinate directly on LifeShare:
+            https://lifeshare-74c2.onrender.com/emergency/${em.id}
+            lifeshare://emergency/${em.id}
+        """.trimIndent()
+
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            putExtra(Intent.EXTRA_TEXT, shareBody)
+            type = "text/plain"
+        }
+        context.startActivity(Intent.createChooser(sendIntent, "Broadcast Emergency SOS via WhatsApp / SMS"))
+    }
+
     fun shareMilestone(patientName: String, hospital: String, bloodGroup: String) {
         val shareBody = """
-            🩸 LifeShare Voluntary Blood Donor Milestone!
+            LifeShare Voluntary Blood Donor Milestone
             I just successfully completed a voluntary blood donation for $patientName ($bloodGroup) at $hospital.
             
-            Every drop counts. Join the life-saving movement on LifeShare:
-            https://lifeshare-74c2.onrender.com
+            Every drop counts. Join the voluntary life-saving network on LifeShare:
+            https://lifeshare-74c2.onrender.com/emergency/$emergencyId
         """.trimIndent()
 
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
@@ -95,157 +169,463 @@ fun EmergencyDetailScreen(
         context.startActivity(Intent.createChooser(sendIntent, "Share Donation Milestone"))
     }
 
+    fun openTurnByTurnNavigation(lat: Double, lng: Double, label: String) {
+        val geoUri = Uri.parse("geo:$lat,$lng?q=${Uri.encode(label)}")
+        val mapIntent = Intent(Intent.ACTION_VIEW, geoUri).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        try {
+            context.startActivity(mapIntent)
+        } catch (e: Exception) {
+            val webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng")
+            context.startActivity(Intent(Intent.ACTION_VIEW, webUri))
+        }
+    }
+
+    var userCurrentLocation by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var isGeofenceChecking by remember { mutableStateOf(false) }
+
+    fun checkGeofenceProximity() {
+        isGeofenceChecking = true
+        coroutineScope.launch {
+            val loc = LocationHelper.getCurrentLocation(context) ?: dataManager.getLastKnownLocation()
+            userCurrentLocation = loc
+            isGeofenceChecking = false
+        }
+    }
+
     LaunchedEffect(emergencyId) {
-        loadDetail()
+        checkGeofenceProximity()
+        while (true) {
+            loadDetail()
+            kotlinx.coroutines.delay(5000L)
+        }
     }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Emergency Coordination", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxWidth().statusBarsPadding()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onNavigateBack, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(20.dp))
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Emergency Coordination",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium
+                        )
                     }
-                },
-                actions = {
-                    IconButton(onClick = { onNavigateToChat(emergencyId) }) {
-                        Icon(Icons.Default.Chat, contentDescription = "Chat", tint = BrandCrimson)
+
+                    detailResponse?.emergency?.let { em ->
+                        IconButton(onClick = { shareEmergencySos(em) }, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Default.Share, contentDescription = "Share SOS", tint = BrandCrimson, modifier = Modifier.size(20.dp))
+                        }
                     }
                 }
-            )
+            }
         }
     ) { padding ->
         if (isLoading) {
             Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = BrandCrimson)
             }
+        } else if (detailResponse?.emergency == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Outlined.Info, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(48.dp))
+                        Text(
+                            text = "Emergency Request Unavailable",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = "This blood requirement may have been completed, resolved, or removed by the requester.",
+                            style = MaterialTheme.typography.bodySmall,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Button(
+                            onClick = onNavigateBack,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+                        ) {
+                            Text("Back to Emergencies")
+                        }
+                    }
+                }
+            }
         } else {
-            val emergency = detailResponse?.emergency
+            val emergency = detailResponse!!.emergency!!
             val journey = detailResponse?.myJourney
             val isRequester = detailResponse?.isRequester == true
+            val isCoordinator = currentUser?.isCoordinator == true || currentUser?.isAdmin == true
             val journeyState = JourneyState.fromString(journey?.status)
+            val canAccessLiveOps = isRequester || isCoordinator || journeyState.stepNumber >= 2
 
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(horizontal = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(top = 2.dp, bottom = 32.dp)
             ) {
                 // Header Card
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                     ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
+                        Column(modifier = Modifier.padding(14.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.Top
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = emergency?.patientName ?: "Patient",
-                                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = emergency.patientName.ifBlank { "Patient in Need" },
+                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                     )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = "🏥 ${emergency?.hospital ?: "Hospital"}",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                                    )
-                                    if (!emergency?.hospitalAddress.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.LocalHospital, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(15.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
                                         Text(
-                                            text = emergency!!.hospitalAddress,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                            text = emergency.hospital.ifBlank { "Hospital" },
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (emergency.hospitalAddress.isNotBlank()) {
+                                        Text(
+                                            text = emergency.hospitalAddress,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(top = 1.dp)
                                         )
                                     }
                                 }
 
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(10.dp),
                                     color = BrandCrimson
                                 ) {
                                     Text(
-                                        text = emergency?.bloodGroup ?: "O+",
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                        text = emergency.bloodGroup,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                         color = Color.White,
                                         fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 18.sp
+                                        fontSize = 16.sp,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(16.dp))
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (emergency.isCritical) BrandCrimson.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                ) {
+                                    Text(
+                                        text = if (emergency.isCritical) "🚨 ${emergency.urgency}" else emergency.urgency,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = if (emergency.isCritical) BrandCrimson else MaterialTheme.colorScheme.primary
+                                    )
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                ) {
+                                    Text(
+                                        text = emergency.statusDisplay,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            // Unit Fulfillment Progress Indicator
+                            val reqUnits = emergency.unitsRequired.coerceAtLeast(1)
+                            val fldUnits = emergency.unitsFulfilled
+                            val progress = (fldUnits.toFloat() / reqUnits.toFloat()).coerceIn(0f, 1f)
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Units: ${emergency?.unitsRequired ?: 1} Required • ${emergency?.acceptedCount ?: 0} Accepted",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
+                                    text = "Blood Units: $fldUnits / $reqUnits Fulfilled",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (fldUnits >= reqUnits) StatusAvailable else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = emergency?.statusDisplay ?: "Searching",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = BrandCrimson,
-                                    fontWeight = FontWeight.Bold
+                                    text = "${(progress * 100).toInt()}%",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (fldUnits >= reqUnits) StatusAvailable else BrandCrimson
                                 )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                                color = if (fldUnits >= reqUnits) StatusAvailable else BrandCrimson,
+                                trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                            )
+
+                            Spacer(modifier = Modifier.height(10.dp))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${emergency.acceptedCount} Donor(s) Responded",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+
+                                // Turn-by-Turn Navigation Button
+                                FilledTonalButton(
+                                    onClick = {
+                                        val lat = emergency.hospitalLatitude
+                                        val lng = emergency.hospitalLongitude
+                                        openTurnByTurnNavigation(lat, lng, emergency.hospital.ifBlank { "Hospital" })
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Icon(Icons.Default.Directions, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Navigate", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                                }
                             }
                         }
                     }
                 }
 
-                // 2FA Handshake Counter Box (Visible when ARRIVED)
+                // Dynamic GPS Geofenced 2FA Handshake Pass (Visible when ARRIVED or Handshake Code is generated)
                 if (journeyState == JourneyState.ARRIVED && !journey?.handshakeCode.isNullOrBlank()) {
                     item {
-                        Card(
+                        val distMeters = remember(userCurrentLocation, emergency.hospitalLatitude, emergency.hospitalLongitude) {
+                        if (userCurrentLocation != null) {
+                            val results = FloatArray(1)
+                            Location.distanceBetween(
+                                userCurrentLocation!!.first,
+                                userCurrentLocation!!.second,
+                                emergency.hospitalLatitude,
+                                emergency.hospitalLongitude,
+                                results
+                            )
+                            results[0]
+                        } else null
+                    }
+                    val isWithinGeofence = distMeters == null || distMeters <= 500f
+
+                    val qrPayloadJson = remember(journey?.handshakeCode, emergency.id, currentUser?.id) {
+                        JsonObject().apply {
+                            addProperty("type", "LIFESHARE_DONOR_HANDSHAKE")
+                            addProperty("emergencyId", emergency.id)
+                            addProperty("donorId", currentUser?.id.orEmpty())
+                            addProperty("donorName", currentUser?.name ?: "Voluntary Donor")
+                            addProperty("bloodGroup", currentUser?.bloodGroup ?: emergency.bloodGroup)
+                            addProperty("handshakeCode", journey?.handshakeCode.orEmpty())
+                            addProperty("hospital", emergency.hospital)
+                            addProperty("timestamp", System.currentTimeMillis())
+                        }.toString()
+                    }
+
+                    val qrBitmap = remember(qrPayloadJson, isWithinGeofence) {
+                        if (isWithinGeofence && !journey?.handshakeCode.isNullOrBlank()) {
+                            try {
+                                val writer = QRCodeWriter()
+                                val bitMatrix = writer.encode(qrPayloadJson, BarcodeFormat.QR_CODE, 512, 512)
+                                val w = bitMatrix.width
+                                val h = bitMatrix.height
+                                val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+                                for (x in 0 until w) {
+                                    for (y in 0 until h) {
+                                        bmp.setPixel(x, y, if (bitMatrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+                                    }
+                                }
+                                bmp
+                            } catch (e: Exception) {
+                                null
+                            }
+                        } else null
+                    }
+
+                    Card(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                            shape = RoundedCornerShape(22.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isWithinGeofence) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+                            ),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
                         ) {
                             Column(
                                 modifier = Modifier.padding(20.dp).fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text(
-                                    text = "HOSPITAL COUNTER CODE",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
-                                    letterSpacing = 2.sp
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    shadowElevation = 4.dp
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
                                 ) {
+                                    Icon(
+                                        if (isWithinGeofence) Icons.Default.VerifiedUser else Icons.Default.Lock,
+                                        contentDescription = null,
+                                        tint = if (isWithinGeofence) StatusAvailable else BrandCrimson,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = journey!!.handshakeCode!!,
-                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                                        style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = BrandCrimson,
-                                        letterSpacing = 8.sp
+                                        text = if (isWithinGeofence) "HOSPITAL DESK 2FA PASS (GEOFENCE VERIFIED)" else "HOSPITAL DESK 2FA PASS LOCKED",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (isWithinGeofence) MaterialTheme.colorScheme.onPrimaryContainer else BrandCrimson,
+                                        letterSpacing = 1.2.sp
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "Present this 4-digit code to the hospital blood bank desk coordinator to certify your donation.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    textAlign = TextAlign.Center,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
+
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                if (isWithinGeofence) {
+                                    // Scannable Dynamic QR Code
+                                    if (qrBitmap != null) {
+                                        Surface(
+                                            shape = RoundedCornerShape(16.dp),
+                                            color = Color.White,
+                                            shadowElevation = 4.dp,
+                                            modifier = Modifier.padding(bottom = 12.dp)
+                                        ) {
+                                            Image(
+                                                bitmap = qrBitmap.asImageBitmap(),
+                                                contentDescription = "Desk 2FA QR Pass",
+                                                modifier = Modifier
+                                                    .size(175.dp)
+                                                    .padding(12.dp)
+                                            )
+                                        }
+                                    }
+
+                                    // 4-Digit Handshake PIN
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MaterialTheme.colorScheme.surface,
+                                        shadowElevation = 3.dp
+                                    ) {
+                                        Text(
+                                            text = journey!!.handshakeCode!!,
+                                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                                            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold),
+                                            color = BrandCrimson,
+                                            letterSpacing = 8.sp,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Text(
+                                        text = "Present this QR Code or 4-digit PIN to the hospital blood bank desk coordinator to certify your donation.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        textAlign = TextAlign.Center,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                } else {
+                                    // Outside Geofence Protection View
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = BrandCrimson.copy(alpha = 0.15f),
+                                        modifier = Modifier.size(54.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Default.LocationOff, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(28.dp))
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Text(
+                                        text = "Arrival Geofence Protection",
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = BrandCrimson
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "You are currently ${distMeters?.let { "%.1f km".format(it / 1000f) } ?: "outside"} away from ${emergency.hospital}. The 2FA QR Code & PIN unlock automatically once you arrive within 500 meters of the hospital desk.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        textAlign = TextAlign.Center,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    OutlinedButton(
+                                        onClick = { checkGeofenceProximity() },
+                                        enabled = !isGeofenceChecking,
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        if (isGeofenceChecking) {
+                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Checking GPS...", fontSize = 12.sp)
+                                        } else {
+                                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Refresh GPS Proximity", fontSize = 12.sp)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -270,7 +650,7 @@ fun EmergencyDetailScreen(
                                 JourneyStepRow(title = "2. Emergency Accepted", subtitle = "Committed to donate", isCompleted = journeyState.stepNumber >= 2, isActive = journeyState == JourneyState.ACCEPTED)
                                 JourneyStepRow(title = "3. In Transit to Hospital", subtitle = "Live GPS tracking active", isCompleted = journeyState.stepNumber >= 3, isActive = journeyState == JourneyState.TRAVELLING)
                                 JourneyStepRow(title = "4. Arrived at Hospital", subtitle = "500m Geofence Verified", isCompleted = journeyState.stepNumber >= 4, isActive = journeyState == JourneyState.ARRIVED)
-                                JourneyStepRow(title = "5. Donation Certified", subtitle = "Doctor Verified & Certificate Minted", isCompleted = journeyState.stepNumber >= 5, isActive = journeyState == JourneyState.DONATED || journeyState == JourneyState.COMPLETED)
+                                JourneyStepRow(title = "5. Donation Certified", subtitle = "Doctor Verified & Certificate Issued", isCompleted = journeyState.stepNumber >= 5, isActive = journeyState == JourneyState.DONATED || journeyState == JourneyState.COMPLETED)
                             }
                         }
                     }
@@ -290,14 +670,14 @@ fun EmergencyDetailScreen(
                                         colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
                                         enabled = !isActionLoading
                                     ) {
-                                        Text("Accept SOS", fontWeight = FontWeight.Bold, color = Color.White)
+                                        Text("Accept SOS", fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
                                     }
                                     OutlinedButton(
                                         onClick = { submitJourney("DECLINED") },
                                         modifier = Modifier.weight(1f).height(50.dp),
                                         shape = RoundedCornerShape(14.dp)
                                     ) {
-                                        Text("Decline")
+                                        Text("Decline", maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
@@ -311,7 +691,7 @@ fun EmergencyDetailScreen(
                                 ) {
                                     Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = Color.White)
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Start Journey to Hospital", fontWeight = FontWeight.Bold, color = Color.White)
+                                    Text("Start Journey to Hospital", fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
                                 }
                             }
                             JourneyState.TRAVELLING -> {
@@ -325,7 +705,7 @@ fun EmergencyDetailScreen(
                                     ) {
                                         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White)
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        Text("I've Arrived at Hospital Counter", fontWeight = FontWeight.Bold, color = Color.White)
+                                        Text("I've Arrived at Hospital Desk", fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
                                     }
                                     OutlinedButton(
                                         onClick = { onNavigateToTracking(emergencyId) },
@@ -334,7 +714,7 @@ fun EmergencyDetailScreen(
                                     ) {
                                         Icon(Icons.Default.Map, contentDescription = null)
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Open In-App GPS Map")
+                                        Text("Open In-App GPS Map", maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
@@ -351,7 +731,7 @@ fun EmergencyDetailScreen(
                                 ) {
                                     Icon(Icons.Default.Share, contentDescription = null, tint = Color.White)
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Share Donation Milestone", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text("Share Donation Milestone", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                 }
                             }
                             else -> {}
@@ -359,37 +739,211 @@ fun EmergencyDetailScreen(
                     }
                 }
 
-                // Tracking / Chat Nav Buttons
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Button(
-                            onClick = { onNavigateToChat(emergencyId) },
-                            modifier = Modifier.weight(1f).height(50.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                // If Requester or Coordinator View -> Display List of Accepted Donors & Control Actions
+                if (isRequester || isCoordinator) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                         ) {
-                            Icon(Icons.Default.Chat, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Live Chat", color = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Column(modifier = Modifier.padding(20.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Responding Voluntary Donors",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                    )
+                                    Text(
+                                        text = "${detailResponse?.acceptedDonors?.size ?: 0} Active",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = BrandCrimson,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                val donors = detailResponse?.acceptedDonors.orEmpty()
+                                if (donors.isEmpty()) {
+                                    Text(
+                                        text = "Awaiting response from registered donors in this district...",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    donors.forEach { d ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = BrandCrimson.copy(alpha = 0.12f),
+                                                    modifier = Modifier.padding(end = 10.dp)
+                                                ) {
+                                                    Text(
+                                                        text = d.bloodGroup.ifBlank { "O+" },
+                                                        color = BrandCrimson,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = 12.sp,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    )
+                                                }
+                                                Column {
+                                                    Text(d.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                                                    val statusColor = when (d.journeyStatus.uppercase()) {
+                                                        "ARRIVED" -> StatusAvailable
+                                                        "TRAVELLING" -> Color(0xFF1976D2)
+                                                        "COMPLETED", "DONATED" -> StatusAvailable
+                                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                    }
+                                                    Text(
+                                                        text = d.journeyStatusDisplay,
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                        color = statusColor
+                                                    )
+                                                }
+                                            }
+
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                IconButton(
+                                                    onClick = { onNavigateToChat(emergencyId) },
+                                                    modifier = Modifier.size(36.dp)
+                                                ) {
+                                                    Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "Chat with Donor", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                                }
+                                                if (d.phone.isNotBlank()) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${d.phone.trim()}"))
+                                                            context.startActivity(intent)
+                                                        },
+                                                        modifier = Modifier.size(36.dp)
+                                                    ) {
+                                                        Icon(Icons.Default.Call, contentDescription = "Call Donor", tint = BrandCrimson, modifier = Modifier.size(18.dp))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                                    }
+                                }
+                            }
                         }
-                        Button(
-                            onClick = { onNavigateToTracking(emergencyId) },
-                            modifier = Modifier.weight(1f).height(50.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
-                        ) {
-                            Icon(Icons.Default.Navigation, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Track Fleet", color = MaterialTheme.colorScheme.onTertiaryContainer)
+                    }
+
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = { showFulfillDialog = true },
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = StatusAvailable),
+                                enabled = !isActionLoading
+                            ) {
+                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Units Secured / Mark Fulfilled", fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+
+                            OutlinedButton(
+                                onClick = { showCancelDialog = true },
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Cancel Emergency Broadcast", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
 
-                item { Spacer(modifier = Modifier.height(32.dp)) }
+                // Tracking / Chat Nav Buttons (Unlocked ONLY for active participants: Requester, Coordinator, or Accepted Donor)
+                if (canAccessLiveOps) {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Button(
+                                onClick = { onNavigateToChat(emergencyId) },
+                                modifier = Modifier.weight(1f).height(50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Live Chat", color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            }
+                            Button(
+                                onClick = { onNavigateToTracking(emergencyId) },
+                                modifier = Modifier.weight(1f).height(50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+                            ) {
+                                Icon(Icons.Default.Navigation, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Track Fleet", color = MaterialTheme.colorScheme.onTertiaryContainer, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+                }
             }
+        }
+
+        if (showFulfillDialog) {
+            AlertDialog(
+                onDismissRequest = { showFulfillDialog = false },
+                title = { Text("Confirm Emergency Fulfilled?", fontWeight = FontWeight.Bold) },
+                text = { Text("This will mark this blood emergency as completely fulfilled and notify all voluntary donors that units have been secured.") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showFulfillDialog = false
+                            doFulfillEmergency()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = StatusAvailable)
+                    ) {
+                        Text("Confirm Fulfilled", color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showFulfillDialog = false }) { Text("Cancel") }
+                }
+            )
+        }
+
+        if (showCancelDialog) {
+            AlertDialog(
+                onDismissRequest = { showCancelDialog = false },
+                title = { Text("Cancel Emergency Broadcast?", fontWeight = FontWeight.Bold) },
+                text = { Text("Are you sure you want to cancel this emergency request? Active donors will be notified.") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showCancelDialog = false
+                            doCancelEmergency()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Text("Confirm Cancel", color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showCancelDialog = false }) { Text("Keep Active") }
+                }
+            )
         }
     }
 }
@@ -415,12 +969,11 @@ fun JourneyStepRow(
             }
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Text(
-                    text = if (isCompleted) "✓" else "•",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
-                )
+                if (isCompleted) {
+                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                } else {
+                    Surface(shape = CircleShape, color = Color.White, modifier = Modifier.size(6.dp)) {}
+                }
             }
         }
         Spacer(modifier = Modifier.width(12.dp))

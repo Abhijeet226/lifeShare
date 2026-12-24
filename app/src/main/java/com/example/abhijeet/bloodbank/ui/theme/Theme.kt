@@ -68,7 +68,7 @@ private val AmoledColorScheme = darkColorScheme(
 @Composable
 fun LifeShareTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     amoledMode: Boolean = false,
     content: @Composable () -> Unit
 ) {

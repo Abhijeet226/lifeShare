@@ -2,7 +2,6 @@ package com.example.abhijeet.bloodbank
 
 import android.app.Application
 import android.content.Context
-import android.preference.PreferenceManager
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
 import com.example.abhijeet.bloodbank.data.repository.DataManager
 import org.osmdroid.config.Configuration
@@ -13,13 +12,20 @@ class BloodBankApp : Application() {
     override fun onCreate() {
         super.onCreate()
 
-        val dataManager = DataManager.getInstance(this)
-        ApiRepository.getInstance().tokenProvider = { dataManager.authToken }
+        // Enterprise Crash & Diagnostics Vault
+        com.example.abhijeet.bloodbank.data.diagnostics.DiagnosticsTracker.install(this)
 
-        // OSMDroid configuration
+        val dataManager = DataManager.getInstance(this)
+        val apiRepo = ApiRepository.getInstance()
+        apiRepo.tokenProvider = { dataManager.authToken }
+        apiRepo.dataManager = dataManager
+        apiRepo.initPersistentCache(dataManager)
+
+        // OSMDroid configuration with compliant User-Agent & dedicated internal app cache
         val ctx: Context = applicationContext
-        Configuration.getInstance().load(ctx, ctx.getSharedPreferences("osmdroid_prefs", Context.MODE_PRIVATE))
-        Configuration.getInstance().userAgentValue = "LifeShare-Android-Compose/3.0"
+        val prefs = ctx.getSharedPreferences("${ctx.packageName}_preferences", Context.MODE_PRIVATE)
+        Configuration.getInstance().load(ctx, prefs)
+        Configuration.getInstance().userAgentValue = "LifeShare-EmergencyDonorTracking/2.1 (contact: abhijeet.pradhan226@gmail.com; android)"
 
         val osmBasePath = File(ctx.cacheDir, "osmdroid")
         val osmTilesPath = File(osmBasePath, "tiles")
