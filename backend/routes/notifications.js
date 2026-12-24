@@ -142,6 +142,33 @@ router.patch('/mark-all-read', authenticateToken, async (req, res) => {
   }
 });
 
+// DELETE /api/notifications/clear-all - Clear all notifications for user (MUST come before /:id!)
+router.delete('/clear-all', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { channel } = req.body || {};
+
+    const query = {
+      userId,
+      isDeleted: { $ne: true }
+    };
+
+    if (channel && channel !== 'ALL') {
+      query.channel = channel.toUpperCase();
+    }
+
+    await Notification.updateMany(query, { isDeleted: true });
+
+    res.json({
+      success: true,
+      message: 'All notifications cleared',
+      unreadCount: 0
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // DELETE /api/notifications/:id - Delete single notification
 router.delete('/:id', authenticateToken, async (req, res) => {
   try {
@@ -170,33 +197,6 @@ router.delete('/:id', authenticateToken, async (req, res) => {
       success: true,
       message: 'Notification deleted',
       unreadCount
-    });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
-
-// DELETE /api/notifications/clear-all - Clear all notifications for user
-router.delete('/clear-all', authenticateToken, async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const { channel } = req.body || {};
-
-    const query = {
-      userId,
-      isDeleted: { $ne: true }
-    };
-
-    if (channel && channel !== 'ALL') {
-      query.channel = channel.toUpperCase();
-    }
-
-    await Notification.updateMany(query, { isDeleted: true });
-
-    res.json({
-      success: true,
-      message: 'All notifications cleared',
-      unreadCount: 0
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

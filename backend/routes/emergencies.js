@@ -55,6 +55,7 @@ const handleCreateEmergency = async (req, res) => {
       hospital,
       hospitalId,
       city,
+      cityId,
       bloodGroup,
       unitsRequired,
       unitsNeeded,
@@ -561,9 +562,10 @@ const handleEmergencyJourneyAction = async (req, res) => {
     }
 
     // Reject journey actions on inactive emergencies
-    if (['CANCELLED', 'EXPIRED', 'COMPLETED', 'DONATION_COMPLETED'].includes(emergency.status)) {
-      return res.status(400).json({
+    if (['CANCELLED', 'EXPIRED', 'COMPLETED', 'FULFILLED', 'DONATION_COMPLETED'].includes(emergency.status)) {
+      return res.status(409).json({
         success: false,
+        code: 'EMERGENCY_CLOSED',
         message: `This emergency request is no longer active (status: ${emergency.status}).`
       });
     }
@@ -582,14 +584,7 @@ const handleEmergencyJourneyAction = async (req, res) => {
       });
     }
 
-    // Guard against responding to cancelled, fulfilled, or orphaned emergencies
-    if (['CANCELLED', 'EXPIRED', 'COMPLETED', 'FULFILLED', 'DONATION_COMPLETED'].includes(emergency.status)) {
-      return res.status(409).json({
-        success: false,
-        code: 'EMERGENCY_CLOSED',
-        message: 'This emergency request is no longer active.'
-      });
-    }
+    // Guard against orphaned emergencies
     if (!emergency.requester) {
       return res.status(410).json({
         success: false,

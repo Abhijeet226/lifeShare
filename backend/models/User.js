@@ -77,6 +77,7 @@ const userSchema = new mongoose.Schema({
   hideMobileNumber: { type: Boolean, default: false },
   biometricEnabled: { type: Boolean, default: true },
   hospitalOnlyVisibility: { type: Boolean, default: false },
+  isDeleted: { type: Boolean, default: false, index: true },
   donorId: { type: String, default: '' },
   role: { type: String, enum: ['DONOR', 'COORDINATOR', 'ADMIN'], default: 'DONOR' },
   hospitalId: { type: mongoose.Schema.Types.ObjectId, ref: 'Hospital', default: null },
