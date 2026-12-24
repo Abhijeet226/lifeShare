@@ -644,8 +644,9 @@ router.post('/coordinators/onboard', async (req, res) => {
     }
 
     const bcrypt = require('bcryptjs');
-    // Generate secure temporary 8-character password
-    const tempPassword = 'LS@' + Math.floor(100000 + Math.random() * 900000);
+    const crypto = require('crypto');
+    // Generate secure temporary password
+    const tempPassword = 'LS@' + crypto.randomInt(100000, 1000000);
     const hashedPassword = await bcrypt.hash(tempPassword, 10);
 
     const cleanEmail = email.trim().toLowerCase();
@@ -697,14 +698,17 @@ router.post('/coordinators/onboard', async (req, res) => {
     });
 
     // 2. Dispatch simulated / real SMS with temporary credentials
-    console.log(`\n=============================================================`);
-    console.log(`📱 [COORDINATOR CREDENTIALS DISPATCH]`);
-    console.log(`To:          ${user.name} (${user.mobile})`);
-    console.log(`Hospital:    ${hospital.name}`);
-    console.log(`Email:       ${user.email}`);
-    console.log(`Temp Pass:   👉  ${tempPassword}  👈`);
-    console.log(`Message:     "Welcome to LifeShare Medical Desk. Your coordinator account has been provisioned. Login with email: ${user.email} and Temp Pass: ${tempPassword}"`);
-    console.log(`=============================================================\n`);
+    const isProd = process.env.NODE_ENV === 'production';
+    if (!isProd) {
+      console.log(`\n=============================================================`);
+      console.log(`📱 [COORDINATOR CREDENTIALS DISPATCH]`);
+      console.log(`To:          ${user.name} (${user.mobile})`);
+      console.log(`Hospital:    ${hospital.name}`);
+      console.log(`Email:       ${user.email}`);
+      console.log(`Temp Pass:   👉  ${tempPassword}  👈`);
+      console.log(`Message:     "Welcome to LifeShare Medical Desk. Your coordinator account has been provisioned. Login with email: ${user.email} and Temp Pass: ${tempPassword}"`);
+      console.log(`=============================================================\n`);
+    }
 
     logAuditEvent({
       actorId: req.currentUser._id,
@@ -722,10 +726,9 @@ router.post('/coordinators/onboard', async (req, res) => {
       }
     });
 
-    res.json({
+    const responsePayload = {
       success: true,
       message: `Coordinator ${user.name} onboarded successfully! Credentials dispatched to ${user.mobile}.`,
-      tempPassword,
       coordinator: {
         id: user._id,
         name: user.name,
@@ -735,7 +738,11 @@ router.post('/coordinators/onboard', async (req, res) => {
         hospitalId: user.hospitalId,
         hospitalName: hospital.name
       }
-    });
+    };
+    if (!isProd) {
+      responsePayload.tempPassword = tempPassword;
+    }
+    res.json(responsePayload);
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

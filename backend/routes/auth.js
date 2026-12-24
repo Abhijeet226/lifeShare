@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -45,20 +46,23 @@ router.post('/send-signup-otp', async (req, res) => {
     }
 
     const cleanIdentifier = identifier.trim().toLowerCase();
-    const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+    const generatedOtp = crypto.randomInt(100000, 1000000).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 mins
 
     await OTP.deleteMany({ email: cleanIdentifier });
     await new OTP({ email: cleanIdentifier, otp: generatedOtp, expiresAt }).save();
 
-    console.log(`🔑 [SIGNUP OTP] For ${cleanIdentifier} (${type || 'PHONE'}): ${generatedOtp}`);
+    const isProd = process.env.NODE_ENV === 'production';
+    if (!isProd) {
+      console.log(`🔑 [SIGNUP OTP] For ${cleanIdentifier} (${type || 'PHONE'}): ${generatedOtp}`);
+    }
 
     if (type === 'EMAIL' || cleanIdentifier.includes('@')) {
       const mailRes = await sendOtpEmail(cleanIdentifier, generatedOtp, 'Signup Registration');
       return res.json({
         success: true,
         message: mailRes.simulated
-          ? `Verification OTP is ${generatedOtp} (Simulated - set SMTP in .env for real email)`
+          ? (isProd ? 'Verification code generated (email delivery unavailable).' : `Verification OTP is ${generatedOtp} (Simulated - set SMTP in .env for real email)`)
           : `Verification code sent to your email inbox (${cleanIdentifier})`
       });
     } else {
@@ -66,7 +70,7 @@ router.post('/send-signup-otp', async (req, res) => {
       return res.json({
         success: true,
         message: smsRes.simulated
-          ? `Verification OTP is ${generatedOtp} (Simulated - set FAST2SMS/TWILIO in .env for real SMS)`
+          ? (isProd ? 'Verification code generated (SMS delivery unavailable).' : `Verification OTP is ${generatedOtp} (Simulated - set FAST2SMS/TWILIO in .env for real SMS)`)
           : `Verification code sent via SMS to ${cleanIdentifier}`
       });
     }
@@ -362,20 +366,23 @@ router.post('/send-verification-otp', authenticateToken, async (req, res) => {
       identifier = identifier.toLowerCase();
     }
 
-    const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+    const generatedOtp = crypto.randomInt(100000, 1000000).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
     await OTP.deleteMany({ email: identifier });
     await new OTP({ email: identifier, otp: generatedOtp, expiresAt }).save();
 
-    console.log(`🔑 [ACCOUNT VERIFICATION OTP] For ${user.name} (${identifier}) [${type || 'PHONE'}]: ${generatedOtp}`);
+    const isProd = process.env.NODE_ENV === 'production';
+    if (!isProd) {
+      console.log(`🔑 [ACCOUNT VERIFICATION OTP] For ${user.name} (${identifier}) [${type || 'PHONE'}]: ${generatedOtp}`);
+    }
 
     if (type === 'EMAIL' || identifier.includes('@')) {
       const mailRes = await sendOtpEmail(identifier, generatedOtp, 'Account Email Verification');
       return res.json({
         success: true,
         message: mailRes.simulated
-          ? `Email verification code is ${generatedOtp} (Simulated - set SMTP in .env for real email)`
+          ? (isProd ? 'Email verification code generated (email delivery unavailable).' : `Email verification code is ${generatedOtp} (Simulated - set SMTP in .env for real email)`)
           : `Verification code delivered to ${identifier}`
       });
     } else {
@@ -383,7 +390,7 @@ router.post('/send-verification-otp', authenticateToken, async (req, res) => {
       return res.json({
         success: true,
         message: smsRes.simulated
-          ? `Phone verification code is ${generatedOtp} (Simulated - set FAST2SMS/TWILIO in .env for real SMS)`
+          ? (isProd ? 'Phone verification code generated (SMS delivery unavailable).' : `Phone verification code is ${generatedOtp} (Simulated - set FAST2SMS/TWILIO in .env for real SMS)`)
           : `Verification SMS sent to ${identifier}`
       });
     }
@@ -453,13 +460,16 @@ const handleForgotPassword = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Email address is not registered' });
     }
 
-    const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+    const generatedOtp = crypto.randomInt(100000, 1000000).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
     await OTP.deleteMany({ email: cleanEmail });
     await new OTP({ email: cleanEmail, otp: generatedOtp, expiresAt }).save();
 
-    console.log(`🔑 [PASSWORD RESET OTP] For ${cleanEmail}: ${generatedOtp}`);
+    const isProd = process.env.NODE_ENV === 'production';
+    if (!isProd) {
+      console.log(`🔑 [PASSWORD RESET OTP] For ${cleanEmail}: ${generatedOtp}`);
+    }
 
     const mailRes = await sendOtpEmail(cleanEmail, generatedOtp, 'Password Recovery');
     if (user.mobile && user.mobile.length >= 10) {
@@ -469,7 +479,7 @@ const handleForgotPassword = async (req, res) => {
     res.json({
       success: true,
       message: mailRes.simulated
-        ? `Password recovery OTP is ${generatedOtp} (Simulated - set SMTP in .env for real email)`
+        ? (isProd ? 'Password recovery OTP generated (email delivery unavailable).' : `Password recovery OTP is ${generatedOtp} (Simulated - set SMTP in .env for real email)`)
         : 'Verification OTP sent to your registered email address.'
     });
   } catch (err) {

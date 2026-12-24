@@ -657,8 +657,8 @@ const handleEmergencyJourneyAction = async (req, res) => {
           const deltaPhi = ((hospLat - donorLatNum) * Math.PI) / 180;
           const deltaLambda = ((hospLng - donorLngNum) * Math.PI) / 180;
           const a = Math.sin(deltaPhi / 2) * Math.sin(deltaPhi / 2) +
-                    Math.cos(phi1) * Math.cos(phi2) *
-                    Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
+            Math.cos(phi1) * Math.cos(phi2) *
+            Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
           const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
           const distMeters = R * c;
 
@@ -675,7 +675,8 @@ const handleEmergencyJourneyAction = async (req, res) => {
       record.status = 'ARRIVED';
       if (!record.arrivedAt) record.arrivedAt = new Date();
       if (!record.handshakeCode) {
-        record.handshakeCode = String(Math.floor(1000 + Math.random() * 9000));
+        const crypto = require('crypto');
+        record.handshakeCode = String(crypto.randomInt(1000, 10000));
       }
       await record.save();
 

@@ -16,16 +16,54 @@ const adminRoutes = require('./routes/admin');
 const campRoutes = require('./routes/camps');
 const chatRoutes = require('./routes/chat');
 const notificationRoutes = require('./routes/notifications');
+const statsRoutes = require('./routes/stats');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+// Basic security headers middleware (zero-dependency)
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+// Lightweight in-memory rate limiter for auth/OTP endpoints
+const authRateBuckets = new Map();
+const AUTH_WINDOW_MS = 15 * 60 * 1000;
+const AUTH_MAX_REQUESTS = 100;
+function authRateLimiter(req, res, next) {
+  const key = req.ip || req.connection?.remoteAddress || 'unknown';
+  const now = Date.now();
+  const entry = authRateBuckets.get(key);
+  if (!entry || now - entry.windowStart > AUTH_WINDOW_MS) {
+    authRateBuckets.set(key, { count: 1, windowStart: now });
+    return next();
+  }
+  entry.count += 1;
+  if (entry.count > AUTH_MAX_REQUESTS) {
+    return res.status(429).json({
+      success: false,
+      message: 'Too many authentication requests. Please try again later.'
+    });
+  }
+  return next();
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of authRateBuckets.entries()) {
+    if (now - v.windowStart > AUTH_WINDOW_MS) authRateBuckets.delete(k);
+  }
+}, AUTH_WINDOW_MS).unref();
 
 // Global Middleware
 app.use(cors());
 app.use(express.json());
 
 // API Routes
-app.use('/api/auth', authRoutes);
+app.use('/api/auth', authRateLimiter, authRoutes);
+app.use('/api/stats', statsRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/donors', donorRoutes);
 app.use('/api/emergency', emergencyRoutes);

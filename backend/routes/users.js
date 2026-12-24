@@ -347,8 +347,9 @@ router.post('/coordinator-onboard-donor', authenticateToken, async (req, res) =>
     }
 
     // Create new donor account with auto-generated secure credentials
+    const crypto = require('crypto');
     const dummyEmail = `donor_${cleanMobile.replace(/\D/g, '')}@lifeshare.net`;
-    const tempPassword = `LifeShare@${Math.floor(1000 + Math.random() * 9000)}`;
+    const tempPassword = `LifeShare@${crypto.randomInt(1000, 10000)}`;
     const hashedPassword = await bcrypt.hash(tempPassword, 10);
 
     const parts = name.trim().split(' ');
