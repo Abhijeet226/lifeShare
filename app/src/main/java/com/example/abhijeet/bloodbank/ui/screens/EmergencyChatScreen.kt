@@ -444,14 +444,14 @@ fun EmergencyChatScreen(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = Color(0xFFE8F5E9),
+                                color = StatusAvailable.copy(alpha = 0.14f),
                                 modifier = Modifier.size(56.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         Icons.Default.VerifiedUser,
                                         contentDescription = null,
-                                        tint = Color(0xFF2E7D32),
+                                        tint = StatusAvailable,
                                         modifier = Modifier.size(30.dp)
                                     )
                                 }
@@ -530,13 +530,13 @@ fun EmergencyChatScreen(
             ) {
                 items(MilestoneAction.ALL, key = { it.id }) { action ->
                     val (bgColor, textColor, borderColor) = when (action.id) {
-                        "on_way" -> Triple(Color(0xFFE8F5E9), Color(0xFF1B5E20), Color(0xFFA5D6A7))
-                        "in_traffic" -> Triple(Color(0xFFFFF3E0), Color(0xFFE65100), Color(0xFFFFCC80))
-                        "reached_gate" -> Triple(Color(0xFFE0F2F1), Color(0xFF00695C), Color(0xFF80CBC4))
-                        "at_desk" -> Triple(Color(0xFFE8EAF6), Color(0xFF283593), Color(0xFF9FA8DA))
-                        "which_ward" -> Triple(Color(0xFFF3E5F5), Color(0xFF6A1B9A), Color(0xFFCE93D8))
-                        "started" -> Triple(BrandCrimsonContainer, BrandCrimson, BrandCrimson.copy(alpha = 0.35f))
-                        else -> Triple(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.outlineVariant)
+                        "on_way" -> Triple(StatusAvailable.copy(alpha = 0.14f), StatusAvailable, StatusAvailable.copy(alpha = 0.35f))
+                        "in_traffic" -> Triple(StatusBusy.copy(alpha = 0.14f), StatusBusy, StatusBusy.copy(alpha = 0.35f))
+                        "reached_gate" -> Triple(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        "at_desk" -> Triple(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                        "which_ward" -> Triple(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f), MaterialTheme.colorScheme.onTertiaryContainer, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f))
+                        "started" -> Triple(BrandCrimson.copy(alpha = 0.14f), BrandCrimson, BrandCrimson.copy(alpha = 0.35f))
+                        else -> Triple(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     }
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -569,11 +569,12 @@ fun EmergencyChatScreen(
                 }
             }
 
-            // Chat Input Bar
+            // Chat Input Bar (flat surface + hairline divider)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 8.dp
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shadowElevation = 0.dp
             ) {
                 Row(
                     modifier = Modifier
@@ -703,17 +704,17 @@ fun ChatBubble(
                     )
                     if (sRole.isNotBlank()) {
                         val roleBg = when (sRole.uppercase()) {
-                            "REQUESTER" -> BrandCrimson.copy(alpha = 0.15f)
-                            "DONOR" -> Color(0xFF00796B).copy(alpha = 0.15f)
-                            "COORDINATOR" -> Color(0xFF303F9F).copy(alpha = 0.15f)
-                            "ADMIN" -> Color(0xFF7B1FA2).copy(alpha = 0.15f)
+                            "REQUESTER" -> BrandCrimson.copy(alpha = 0.14f)
+                            "DONOR" -> StatusAvailable.copy(alpha = 0.14f)
+                            "COORDINATOR" -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                            "ADMIN" -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
                             else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                         }
                         val roleText = when (sRole.uppercase()) {
                             "REQUESTER" -> BrandCrimson
-                            "DONOR" -> Color(0xFF00796B)
-                            "COORDINATOR" -> Color(0xFF303F9F)
-                            "ADMIN" -> Color(0xFF7B1FA2)
+                            "DONOR" -> StatusAvailable
+                            "COORDINATOR" -> MaterialTheme.colorScheme.primary
+                            "ADMIN" -> MaterialTheme.colorScheme.tertiary
                             else -> MaterialTheme.colorScheme.primary
                         }
                         Spacer(modifier = Modifier.width(4.dp))

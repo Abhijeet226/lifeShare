@@ -1647,9 +1647,10 @@ fun AboutScreen(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Card(
+                Surface(
                     shape = RoundedCornerShape(22.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                    color = Color.Transparent,
+                    shadowElevation = 0.dp,
                     modifier = Modifier.size(80.dp)
                 ) {
                     Image(
@@ -1707,14 +1708,14 @@ fun AboutScreen(
                     SecondaryRowDivider()
                     AboutInfoRow(
                         icon = Icons.Default.Storage,
-                        tint = Color(0xFF1976D2),
+                        tint = MaterialTheme.colorScheme.primary,
                         label = "State & Offline Persistence",
                         value = "Coroutines, StateFlow & Jetpack DataStore"
                     )
                     SecondaryRowDivider()
                     AboutInfoRow(
                         icon = Icons.Default.NotificationsActive,
-                        tint = Color(0xFFE65100),
+                        tint = StatusBusy,
                         label = "Push & Alert Engine",
                         value = "Multi-Channel Firebase Cloud Messaging (FCM)"
                     )

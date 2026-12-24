@@ -112,7 +112,11 @@ fun EmergencyScreen(
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(rememberTopAppBarState())
     val listState = rememberLazyListState()
-    val isFabExpanded by remember { derivedStateOf { !listState.isScrollInProgress } }
+    val isFabExpanded by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 40
+        }
+    }
 
     LaunchedEffect(Unit) {
         refreshEmergencies(showSpinner = emergencies.isEmpty())

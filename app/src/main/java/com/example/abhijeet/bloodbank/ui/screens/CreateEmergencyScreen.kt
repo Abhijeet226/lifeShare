@@ -102,7 +102,104 @@ fun CreateEmergencyScreen(
         }
     }
 
+    fun submitSos() {
+        val finalHospitalName = selectedHospital?.name ?: customHospitalName.trim()
+        if (patientName.isBlank()) {
+            errorMessage = "Please enter patient name"
+            return
+        }
+        if (finalHospitalName.isBlank()) {
+            errorMessage = "Please select or enter a hospital name"
+            return
+        }
+        if (contactDigits.length != 10) {
+            errorMessage = "Please enter a valid 10-digit contact number"
+            return
+        }
+
+        isSubmitting = true
+        errorMessage = null
+
+        coroutineScope.launch {
+            val finalHospitalId = selectedHospital?.id
+            val finalHospitalAddress = selectedHospital?.address ?: hospitalAddress.trim()
+            val finalCity = selectedCity.trim()
+            val finalCityId = selectedCityId
+            val finalPhone = "+91$contactDigits"
+
+            val hospLat = selectedHospital?.latitude ?: deviceLat
+            val hospLng = selectedHospital?.longitude ?: deviceLng
+
+            when (val res = apiRepo.createEmergency(
+                patientName = patientName.trim(),
+                hospital = finalHospitalName,
+                hospitalId = finalHospitalId,
+                city = finalCity,
+                cityId = finalCityId,
+                bloodGroup = bloodGroup.trim(),
+                unitsRequired = unitsRequired,
+                urgency = urgency,
+                contactNumber = finalPhone,
+                hospitalAddress = finalHospitalAddress,
+                lat = hospLat,
+                lng = hospLng
+            )) {
+                is NetworkResult.Success -> {
+                    isSubmitting = false
+                    Toast.makeText(context, "Emergency SOS Broadcast Created!", Toast.LENGTH_LONG).show()
+                    com.example.abhijeet.bloodbank.NotificationHelper.showEmergencySosNotification(
+                        context = context,
+                        patientName = patientName.trim(),
+                        hospital = finalHospitalName,
+                        city = finalCity,
+                        bloodGroup = bloodGroup.trim(),
+                        unitsNeeded = unitsRequired,
+                        contactPhone = finalPhone,
+                        isDirectBloodMatch = true,
+                        requestId = res.data.id
+                    )
+                    onEmergencyCreated(res.data.id)
+                }
+                is NetworkResult.Error -> {
+                    isSubmitting = false
+                    errorMessage = res.message
+                }
+                is NetworkResult.Loading -> {}
+            }
+        }
+    }
+
     Scaffold(
+        bottomBar = {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shadowElevation = 0.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Button(
+                            onClick = { submitSos() },
+                            enabled = !isSubmitting,
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson, contentColor = Color.White)
+                        ) {
+                            if (isSubmitting) {
+                                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text("Broadcasting Alert...", fontWeight = FontWeight.Bold)
+                            } else {
+                                Icon(Icons.Default.AddAlert, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Broadcast Emergency SOS", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        },
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.background,
@@ -405,92 +502,7 @@ fun CreateEmergencyScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Button(
-                onClick = {
-                    val finalHospitalName = selectedHospital?.name ?: customHospitalName.trim()
-                    if (patientName.isBlank()) {
-                        errorMessage = "Please enter patient name"
-                        return@Button
-                    }
-                    if (finalHospitalName.isBlank()) {
-                        errorMessage = "Please select or enter a hospital name"
-                        return@Button
-                    }
-                    if (contactDigits.length != 10) {
-                        errorMessage = "Please enter a valid 10-digit contact number"
-                        return@Button
-                    }
-
-                    isSubmitting = true
-                    errorMessage = null
-
-                    coroutineScope.launch {
-                        val finalHospitalId = selectedHospital?.id
-                        val finalHospitalAddress = selectedHospital?.address ?: hospitalAddress.trim()
-                        val finalCity = selectedCity.trim()
-                        val finalCityId = selectedCityId
-                        val finalPhone = "+91$contactDigits"
-
-                        val hospLat = selectedHospital?.latitude ?: deviceLat
-                        val hospLng = selectedHospital?.longitude ?: deviceLng
-
-                        when (val res = apiRepo.createEmergency(
-                            patientName = patientName.trim(),
-                            hospital = finalHospitalName,
-                            hospitalId = finalHospitalId,
-                            city = finalCity,
-                            cityId = finalCityId,
-                            bloodGroup = bloodGroup.trim(),
-                            unitsRequired = unitsRequired,
-                            urgency = urgency,
-                            contactNumber = finalPhone,
-                            hospitalAddress = finalHospitalAddress,
-                            lat = hospLat,
-                            lng = hospLng
-                        )) {
-                            is NetworkResult.Success -> {
-                                isSubmitting = false
-                                Toast.makeText(context, "Emergency SOS Broadcast Created!", Toast.LENGTH_LONG).show()
-                                com.example.abhijeet.bloodbank.NotificationHelper.showEmergencySosNotification(
-                                    context = context,
-                                    patientName = patientName.trim(),
-                                    hospital = finalHospitalName,
-                                    city = finalCity,
-                                    bloodGroup = bloodGroup.trim(),
-                                    unitsNeeded = unitsRequired,
-                                    contactPhone = finalPhone,
-                                    isDirectBloodMatch = true,
-                                    requestId = res.data.id
-                                )
-                                onEmergencyCreated(res.data.id)
-                            }
-                            is NetworkResult.Error -> {
-                                isSubmitting = false
-                                errorMessage = res.message
-                            }
-                            is NetworkResult.Loading -> {}
-                        }
-                    }
-                },
-                enabled = !isSubmitting,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson, contentColor = Color.White)
-            ) {
-                if (isSubmitting) {
-                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text("Broadcasting Alert...", fontWeight = FontWeight.Bold)
-                } else {
-                    Icon(Icons.Default.AddAlert, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Broadcast Emergency SOS", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
         }
 
         // Verified Hospital Picker Sheet (Shared ModalBottomSheet)

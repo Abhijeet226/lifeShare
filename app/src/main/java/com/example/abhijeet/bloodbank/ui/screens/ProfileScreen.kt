@@ -409,7 +409,7 @@ fun ProfileScreen(
                             Icon(
                                 if (isUnderCooldown) Icons.Default.HourglassTop else Icons.Default.CheckCircle,
                                 contentDescription = null,
-                                tint = if (isUnderCooldown) Color(0xFFE65100) else StatusAvailable,
+                                tint = if (isUnderCooldown) StatusBusy else StatusAvailable,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -417,18 +417,18 @@ fun ProfileScreen(
                                 text = if (isUnderCooldown) "90-Day Cooldown Active" else "Eligible to Donate",
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleSmall,
-                                color = if (isUnderCooldown) Color(0xFFE65100) else StatusAvailable
+                                color = if (isUnderCooldown) StatusBusy else StatusAvailable
                             )
                         }
 
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (isUnderCooldown) Color(0xFFFFE0B2) else StatusAvailable.copy(alpha = 0.15f)
+                            color = if (isUnderCooldown) StatusBusy.copy(alpha = 0.14f) else StatusAvailable.copy(alpha = 0.14f)
                         ) {
                             Text(
                                 text = if (isUnderCooldown) "$daysRemaining Days Left" else "Ready",
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                color = if (isUnderCooldown) Color(0xFFE65100) else StatusAvailable,
+                                color = if (isUnderCooldown) StatusBusy else StatusAvailable,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp,
                                 maxLines = 1,
@@ -440,8 +440,8 @@ fun ProfileScreen(
                     LinearProgressIndicator(
                         progress = { cooldownProgress },
                         modifier = Modifier.fillMaxWidth().height(6.dp),
-                        color = if (isUnderCooldown) Color(0xFFE65100) else StatusAvailable,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        color = if (isUnderCooldown) StatusBusy else StatusAvailable,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
                     )
 

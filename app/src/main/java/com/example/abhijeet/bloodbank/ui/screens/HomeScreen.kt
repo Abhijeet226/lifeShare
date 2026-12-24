@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -139,19 +140,15 @@ fun HomeScreen(
     }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.background,
-                modifier = Modifier.fillMaxWidth().statusBarsPadding()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+            TopAppBar(
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             modifier = Modifier.size(34.dp),
@@ -180,34 +177,34 @@ fun HomeScreen(
                             )
                         }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { showLeaderboardDialog = true }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.Leaderboard, contentDescription = "Leaderboard", tint = MaterialTheme.colorScheme.primary)
-                        }
-                        IconButton(onClick = onNavigateToNotifications, modifier = Modifier.size(48.dp)) {
-                            if (unreadNotificationCount > 0) {
-                                BadgedBox(
-                                    badge = {
-                                        Badge(
-                                            containerColor = BrandCrimson,
-                                            contentColor = Color.White
-                                        ) {
-                                            Text(
-                                                text = if (unreadNotificationCount > 99) "99+" else "$unreadNotificationCount",
-                                                fontSize = 10.sp
-                                            )
-                                        }
+                },
+                actions = {
+                    IconButton(onClick = { showLeaderboardDialog = true }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.Leaderboard, contentDescription = "Leaderboard", tint = MaterialTheme.colorScheme.primary)
+                    }
+                    IconButton(onClick = onNavigateToNotifications, modifier = Modifier.size(48.dp)) {
+                        if (unreadNotificationCount > 0) {
+                            BadgedBox(
+                                badge = {
+                                    Badge(
+                                        containerColor = BrandCrimson,
+                                        contentColor = Color.White
+                                    ) {
+                                        Text(
+                                            text = if (unreadNotificationCount > 99) "99+" else "$unreadNotificationCount",
+                                            fontSize = 10.sp
+                                        )
                                     }
-                                ) {
-                                    Icon(Icons.Default.Notifications, contentDescription = "Notifications")
                                 }
-                            } else {
+                            ) {
                                 Icon(Icons.Default.Notifications, contentDescription = "Notifications")
                             }
+                        } else {
+                            Icon(Icons.Default.Notifications, contentDescription = "Notifications")
                         }
                     }
                 }
-            }
+            )
         }
     ) { padding ->
         PullToRefreshBox(

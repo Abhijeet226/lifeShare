@@ -5,6 +5,7 @@ import android.net.Uri
 import android.widget.Toast
 import android.graphics.Bitmap
 import android.location.Location
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,10 +81,12 @@ fun EmergencyDetailScreen(
     var detailResponse by remember { mutableStateOf<EmergencyDetailResponse?>(null) }
     var unavailableMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(true) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var isActionLoading by remember { mutableStateOf(false) }
     var showCancelDialog by remember { mutableStateOf(false) }
 
-    fun loadDetail() {
+    fun loadDetail(manualRefresh: Boolean = false) {
+        if (manualRefresh) isRefreshing = true
         coroutineScope.launch {
             when (val res = apiRepo.getEmergencyDetail(emergencyId)) {
                 is NetworkResult.Success -> {
@@ -105,6 +109,7 @@ fun EmergencyDetailScreen(
                 }
                 is NetworkResult.Loading -> {}
             }
+            isRefreshing = false
         }
     }
 
@@ -242,6 +247,119 @@ fun EmergencyDetailScreen(
     }
 
     Scaffold(
+        bottomBar = {
+            val activeEmergency = detailResponse?.emergency
+            val isDonorView = activeEmergency != null && unavailableMessage == null && detailResponse?.isRequester != true
+            if (isDonorView) {
+                val barJourneyState = JourneyState.fromString(detailResponse?.myJourney?.status)
+                if (barJourneyState in listOf(
+                        JourneyState.NOTIFIED,
+                        JourneyState.VIEWED,
+                        JourneyState.ACCEPTED,
+                        JourneyState.TRAVELLING,
+                        JourneyState.COMPLETED,
+                        JourneyState.DONATED
+                    )
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shadowElevation = 0.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                when (barJourneyState) {
+                                    JourneyState.NOTIFIED, JourneyState.VIEWED -> {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            OutlinedButton(
+                                                onClick = { submitJourney("DECLINED") },
+                                                modifier = Modifier.height(48.dp),
+                                                shape = RoundedCornerShape(14.dp),
+                                                enabled = !isActionLoading
+                                            ) {
+                                                Text("Decline", maxLines = 1, softWrap = false)
+                                            }
+                                            Button(
+                                                onClick = { submitJourney("ACCEPTED") },
+                                                modifier = Modifier.weight(1f).height(48.dp),
+                                                shape = RoundedCornerShape(14.dp),
+                                                colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
+                                                enabled = !isActionLoading
+                                            ) {
+                                                Text("Accept SOS", fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
+                                            }
+                                        }
+                                    }
+                                    JourneyState.ACCEPTED -> {
+                                        Button(
+                                            onClick = { submitJourney("TRAVELLING") },
+                                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                                            shape = RoundedCornerShape(14.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
+                                            enabled = !isActionLoading
+                                        ) {
+                                            Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("Start Journey to Hospital", fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
+                                        }
+                                    }
+                                    JourneyState.TRAVELLING -> {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            FilledTonalButton(
+                                                onClick = { onNavigateToTracking(emergencyId) },
+                                                modifier = Modifier.height(48.dp),
+                                                shape = RoundedCornerShape(14.dp)
+                                            ) {
+                                                Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("GPS Map", maxLines = 1, softWrap = false)
+                                            }
+                                            Button(
+                                                onClick = { submitJourney("ARRIVED") },
+                                                modifier = Modifier.weight(1f).height(48.dp),
+                                                shape = RoundedCornerShape(14.dp),
+                                                colors = ButtonDefaults.buttonColors(containerColor = StatusAvailable),
+                                                enabled = !isActionLoading
+                                            ) {
+                                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("I've Arrived", fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
+                                            }
+                                        }
+                                    }
+                                    JourneyState.COMPLETED, JourneyState.DONATED -> {
+                                        Button(
+                                            onClick = {
+                                                shareMilestone(activeEmergency.patientName, activeEmergency.hospital, activeEmergency.bloodGroup)
+                                            },
+                                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                                            shape = RoundedCornerShape(14.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+                                        ) {
+                                            Icon(Icons.Default.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("Share Donation Milestone", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                        }
+                                    }
+                                    else -> {}
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.background,
@@ -339,14 +457,20 @@ fun EmergencyDetailScreen(
             val journeyState = JourneyState.fromString(journey?.status)
             val canAccessLiveOps = isRequester || isCoordinator || journeyState.stepNumber >= 2
 
-            LazyColumn(
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = { loadDetail(manualRefresh = true) },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(top = 6.dp, bottom = 36.dp)
             ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(top = 6.dp, bottom = 36.dp)
+                ) {
                 // Header Hero Card (Soft blush-pink spotlight on neutral canvas)
                 item {
                     Card(
@@ -771,112 +895,138 @@ fun EmergencyDetailScreen(
                     }
                 }
 
-                // 5-Stage Visual Journey Tracker (Donor View)
+                // Pixel / Google Order-Tracker Style Donation Journey (Donor View)
                 if (!isRequester) {
                     item {
-                        Card(
+                        var showAllSteps by remember { mutableStateOf(false) }
+                        val currentStep = journeyState.stepNumber.coerceIn(1, 5)
+                        val isCertified = journeyState == JourneyState.DONATED || journeyState == JourneyState.COMPLETED
+                        val stageTitle = when (journeyState) {
+                            JourneyState.NOTIFIED, JourneyState.VIEWED -> "Request received"
+                            JourneyState.ACCEPTED -> "Emergency accepted"
+                            JourneyState.TRAVELLING -> "In transit to hospital"
+                            JourneyState.ARRIVED -> "Arrived at hospital"
+                            JourneyState.DONATED, JourneyState.COMPLETED -> "Donation certified"
+                            else -> "Awaiting action"
+                        }
+                        val stageHint = when (journeyState) {
+                            JourneyState.NOTIFIED, JourneyState.VIEWED -> "Matched with this blood requirement. Tap Accept SOS below when ready."
+                            JourneyState.ACCEPTED -> "You're committed to donate. Start your journey when heading to the hospital."
+                            JourneyState.TRAVELLING -> "Live GPS tracking is active. Tap I've Arrived at the hospital desk."
+                            JourneyState.ARRIVED -> "Show your 2FA handshake pass at the hospital counter for verification."
+                            JourneyState.DONATED, JourneyState.COMPLETED -> "Doctor verified & certificate issued. Thank you for saving a life."
+                            else -> "Follow the steps below to coordinate smoothly."
+                        }
+                        val barActiveColor = if (isCertified) StatusAvailable else BrandCrimson
+
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shadowElevation = 0.dp
                         ) {
-                            Column(modifier = Modifier.padding(20.dp)) {
-                                Text(
-                                    text = "Your Donation Journey",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-
-                                JourneyStepRow(title = "1. Request Received", subtitle = "Matched with emergency", isCompleted = journeyState.stepNumber >= 1, isActive = journeyState == JourneyState.NOTIFIED)
-                                JourneyStepRow(title = "2. Emergency Accepted", subtitle = "Committed to donate", isCompleted = journeyState.stepNumber >= 2, isActive = journeyState == JourneyState.ACCEPTED)
-                                JourneyStepRow(title = "3. In Transit to Hospital", subtitle = "Live GPS tracking active", isCompleted = journeyState.stepNumber >= 3, isActive = journeyState == JourneyState.TRAVELLING)
-                                JourneyStepRow(title = "4. Arrived at Hospital", subtitle = "500m Geofence Verified", isCompleted = journeyState.stepNumber >= 4, isActive = journeyState == JourneyState.ARRIVED)
-                                JourneyStepRow(title = "5. Donation Certified", subtitle = "Doctor Verified & Certificate Issued", isCompleted = journeyState.stepNumber >= 5, isActive = journeyState == JourneyState.DONATED || journeyState == JourneyState.COMPLETED)
-                            }
-                        }
-                    }
-
-                    // Action Buttons depending on State
-                    item {
-                        when (journeyState) {
-                            JourneyState.NOTIFIED, JourneyState.VIEWED -> {
+                            Column(modifier = Modifier.padding(18.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Button(
-                                        onClick = { submitJourney("ACCEPTED") },
-                                        modifier = Modifier.weight(1f).height(50.dp),
-                                        shape = RoundedCornerShape(14.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
-                                        enabled = !isActionLoading
-                                    ) {
-                                        Text("Accept SOS", fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "DONATION JOURNEY",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            letterSpacing = 0.8.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = stageTitle,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
                                     }
-                                    OutlinedButton(
-                                        onClick = { submitJourney("DECLINED") },
-                                        modifier = Modifier.weight(1f).height(50.dp),
-                                        shape = RoundedCornerShape(14.dp)
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (isCertified) StatusAvailable.copy(alpha = 0.14f) else MaterialTheme.colorScheme.primaryContainer
                                     ) {
-                                        Text("Decline", maxLines = 1, softWrap = false)
+                                        Text(
+                                            text = "Step $currentStep of 5",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isCertified) StatusAvailable else MaterialTheme.colorScheme.primary,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        )
                                     }
                                 }
-                            }
-                            JourneyState.ACCEPTED -> {
-                                Button(
-                                    onClick = { submitJourney("TRAVELLING") },
-                                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
-                                    enabled = !isActionLoading
+
+                                Spacer(modifier = Modifier.height(14.dp))
+
+                                // 5-segment horizontal pill progress bar
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = Color.White)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Start Journey to Hospital", fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
-                                }
-                            }
-                            JourneyState.TRAVELLING -> {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Button(
-                                        onClick = { submitJourney("ARRIVED") },
-                                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                                        shape = RoundedCornerShape(14.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = StatusAvailable),
-                                        enabled = !isActionLoading
-                                    ) {
-                                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White)
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("I've Arrived at Hospital Desk", fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
-                                    }
-                                    OutlinedButton(
-                                        onClick = { onNavigateToTracking(emergencyId) },
-                                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                                        shape = RoundedCornerShape(14.dp)
-                                    ) {
-                                        Icon(Icons.Default.Map, contentDescription = null)
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Open In-App GPS Map", maxLines = 1, softWrap = false)
+                                    for (step in 1..5) {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(5.dp)
+                                                .clip(RoundedCornerShape(3.dp))
+                                                .background(
+                                                    if (step <= currentStep) barActiveColor
+                                                    else MaterialTheme.colorScheme.surfaceContainerHighest
+                                                )
+                                        )
                                     }
                                 }
-                            }
-                            JourneyState.COMPLETED, JourneyState.DONATED -> {
-                                Button(
-                                    onClick = {
-                                        emergency?.let { em ->
-                                            shareMilestone(em.patientName, em.hospital, em.bloodGroup)
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                Text(
+                                    text = stageHint,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { showAllSteps = !showAllSteps }
+                                        .padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Icon(Icons.Default.Share, contentDescription = null, tint = Color.White)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Share Donation Milestone", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                    Text(
+                                        text = if (showAllSteps) "Hide steps" else "View all steps",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Icon(
+                                        imageVector = if (showAllSteps) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+
+                                AnimatedVisibility(visible = showAllSteps) {
+                                    Column(modifier = Modifier.padding(top = 8.dp)) {
+                                        JourneyStepRow(title = "Request received", subtitle = "Matched with emergency", isCompleted = journeyState.stepNumber >= 1, isActive = journeyState == JourneyState.NOTIFIED || journeyState == JourneyState.VIEWED)
+                                        JourneyStepRow(title = "Emergency accepted", subtitle = "Committed to donate", isCompleted = journeyState.stepNumber >= 2, isActive = journeyState == JourneyState.ACCEPTED)
+                                        JourneyStepRow(title = "In transit to hospital", subtitle = "Live GPS tracking active", isCompleted = journeyState.stepNumber >= 3, isActive = journeyState == JourneyState.TRAVELLING)
+                                        JourneyStepRow(title = "Arrived at hospital", subtitle = "500m geofence verified", isCompleted = journeyState.stepNumber >= 4, isActive = journeyState == JourneyState.ARRIVED)
+                                        JourneyStepRow(title = "Donation certified", subtitle = "Doctor verified & certificate issued", isCompleted = journeyState.stepNumber >= 5, isActive = isCertified)
+                                    }
                                 }
                             }
-                            else -> {}
                         }
                     }
                 }
@@ -1063,6 +1213,7 @@ fun EmergencyDetailScreen(
                         }
                     }
                 }
+            }
             }
         }
 
