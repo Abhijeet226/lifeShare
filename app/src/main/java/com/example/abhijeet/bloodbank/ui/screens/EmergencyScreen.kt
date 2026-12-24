@@ -1,11 +1,19 @@
 package com.example.abhijeet.bloodbank.ui.screens
 
 import android.content.Intent
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -16,7 +24,11 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -25,6 +37,7 @@ import com.example.abhijeet.bloodbank.data.model.*
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
 import com.example.abhijeet.bloodbank.ui.components.ShimmerEmergencyRow
 import com.example.abhijeet.bloodbank.ui.theme.BrandCrimson
+import com.example.abhijeet.bloodbank.ui.theme.StatusAvailable
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,14 +47,24 @@ fun EmergencyScreen(
     onNavigateToCreateEmergency: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val apiRepo = remember { ApiRepository.getInstance() }
     val dataManager = remember { com.example.abhijeet.bloodbank.data.repository.DataManager.getInstance(context) }
     val currentUser = remember { dataManager.getCurrentUser() }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var emergencies by remember { mutableStateOf<List<EmergencyRequest>>(ApiRepository.cachedEmergencies.orEmpty()) }
+    var myEmergencies by remember { mutableStateOf<List<EmergencyRequest>>(emptyList()) }
+    var selectedFilter by remember { mutableIntStateOf(0) } // 0 = All Active, 1 = My Requests
     var isRefreshing by remember { mutableStateOf(false) }
     var isLoadingInitial by remember { mutableStateOf(ApiRepository.cachedEmergencies.isNullOrEmpty()) }
+
+    fun isPostedByCurrentUser(req: EmergencyRequest): Boolean {
+        val user = currentUser ?: return false
+        return req.postedBy.isNotBlank() &&
+            (req.postedBy == user.id || req.postedBy.equals(user.email, ignoreCase = true))
+    }
 
     fun refreshEmergencies(showSpinner: Boolean = true) {
         if (showSpinner) isRefreshing = true
@@ -55,41 +78,70 @@ fun EmergencyScreen(
                 }
                 else -> {}
             }
+            when (val myRes = apiRepo.getMyEmergencies()) {
+                is NetworkResult.Success -> {
+                    myEmergencies = myRes.data
+                }
+                else -> {}
+            }
             isRefreshing = false
             isLoadingInitial = false
         }
     }
 
+    fun handleSwipeAction(req: EmergencyRequest, resolve: Boolean) {
+        val backup = emergencies
+        emergencies = emergencies.filterNot { it.id == req.id }
+        coroutineScope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = if (resolve) "Marked ${req.patientName.ifBlank { "request" }} fulfilled" else "Cancelled ${req.patientName.ifBlank { "broadcast" }}",
+                actionLabel = "UNDO",
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                emergencies = backup
+            } else {
+                val res = if (resolve) apiRepo.resolveEmergency(req.id) else apiRepo.cancelEmergency(req.id)
+                if (res !is NetworkResult.Success) {
+                    emergencies = backup
+                    snackbarHostState.showSnackbar("Action failed. Please try again.")
+                }
+            }
+        }
+    }
+
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(rememberTopAppBarState())
+    val listState = rememberLazyListState()
+    val isFabExpanded by remember { derivedStateOf { !listState.isScrollInProgress } }
 
     LaunchedEffect(Unit) {
         refreshEmergencies(showSpinner = emergencies.isEmpty())
     }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.background,
-                modifier = Modifier.fillMaxWidth().statusBarsPadding()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+            TopAppBar(
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                title = {
                     Text(
                         text = "Emergency SOS",
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.weight(1f)
+                        color = MaterialTheme.colorScheme.onBackground
                     )
+                },
+                actions = {
                     if (emergencies.isNotEmpty()) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.padding(end = 16.dp)
                         ) {
                             Text(
                                 text = "${emergencies.size} Active",
@@ -101,20 +153,19 @@ fun EmergencyScreen(
                         }
                     }
                 }
-            }
+            )
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onNavigateToCreateEmergency,
+                expanded = isFabExpanded,
+                icon = { Icon(Icons.Default.AddAlert, contentDescription = "Broadcast SOS") },
+                text = { Text("Broadcast SOS", fontWeight = FontWeight.Bold) },
                 containerColor = BrandCrimson,
                 contentColor = Color.White,
                 shape = RoundedCornerShape(18.dp),
                 elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp, pressedElevation = 4.dp)
-            ) {
-                Icon(Icons.Default.AddAlert, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Broadcast SOS", fontWeight = FontWeight.Bold)
-            }
+            )
         }
     ) { padding ->
         PullToRefreshBox(
@@ -136,7 +187,9 @@ fun EmergencyScreen(
                     }
                 }
             } else {
+                val displayedList = if (selectedFilter == 0) emergencies else myEmergencies
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp),
@@ -144,15 +197,40 @@ fun EmergencyScreen(
                     contentPadding = PaddingValues(top = 6.dp, bottom = 96.dp)
                 ) {
                     item {
+                        SingleChoiceSegmentedButtonRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp)
+                        ) {
+                            SegmentedButton(
+                                selected = selectedFilter == 0,
+                                onClick = { selectedFilter = 0 },
+                                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                                label = { Text("All Active (${emergencies.size})", maxLines = 1, softWrap = false) }
+                            )
+                            SegmentedButton(
+                                selected = selectedFilter == 1,
+                                onClick = { selectedFilter = 1 },
+                                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                                label = { Text("My Requests (${myEmergencies.size})", maxLines = 1, softWrap = false) }
+                            )
+                        }
+                    }
+
+                    item {
                         Text(
-                            text = "Tap any request to view full medical details and coordinate.",
+                            text = if (selectedFilter == 0) {
+                                "Tap any request to view full medical details and coordinate."
+                            } else {
+                                "Track your posted requests — active, fulfilled, or cancelled."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 4.dp, bottom = 10.dp)
                         )
                     }
 
-                    if (emergencies.isEmpty()) {
+                    if (displayedList.isEmpty()) {
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
@@ -173,9 +251,18 @@ fun EmergencyScreen(
                                         }
                                     }
                                     Spacer(modifier = Modifier.height(14.dp))
-                                    Text("No Active SOS Broadcasts", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        if (selectedFilter == 0) "No Active SOS Broadcasts" else "No Posted Requests Yet",
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    Text("Tap 'Broadcast SOS' to post a verified blood requirement.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        if (selectedFilter == 0) "Tap 'Broadcast SOS' to post a verified blood requirement."
+                                        else "Emergencies you broadcast will appear here for easy tracking.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                     Spacer(modifier = Modifier.height(14.dp))
                                     FilledTonalButton(
                                         onClick = { refreshEmergencies() },
@@ -189,12 +276,85 @@ fun EmergencyScreen(
                             }
                         }
                     } else {
-                        itemsIndexed(emergencies, key = { index, req -> if (req.id.isNotBlank()) "${req.id}_$index" else "em_$index" }) { index, req ->
-                            EmergencyItemCard(
-                                request = req,
-                                shape = segmentedListShape(index, emergencies.size),
-                                onClick = { onNavigateToEmergencyDetail(req.id) }
-                            )
+                        itemsIndexed(displayedList, key = { index, req -> if (req.id.isNotBlank()) "${selectedFilter}_${req.id}_$index" else "em_${selectedFilter}_$index" }) { index, req ->
+                            val shape = segmentedListShape(index, displayedList.size)
+                            val isOwner = isPostedByCurrentUser(req)
+                            val isClosed = req.status.uppercase() in setOf("CANCELLED", "COMPLETED", "FULFILLED", "DONATION_COMPLETED", "EXPIRED")
+                            val canManage = !isClosed && (currentUser?.let { user ->
+                                user.isAdmin || user.isCoordinator || isOwner
+                            } == true)
+
+                            if (canManage) {
+                                val dismissState = rememberSwipeToDismissBoxState(
+                                    positionalThreshold = { it * 0.35f },
+                                    confirmValueChange = { target ->
+                                        when (target) {
+                                            SwipeToDismissBoxValue.StartToEnd -> {
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                handleSwipeAction(req, resolve = true)
+                                                true
+                                            }
+                                            SwipeToDismissBoxValue.EndToStart -> {
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                handleSwipeAction(req, resolve = false)
+                                                true
+                                            }
+                                            SwipeToDismissBoxValue.Settled -> false
+                                        }
+                                    }
+                                )
+                                SwipeToDismissBox(
+                                    state = dismissState,
+                                    backgroundContent = {
+                                        val direction = dismissState.dismissDirection
+                                        val isStartToEnd = direction == SwipeToDismissBoxValue.StartToEnd
+                                        val bgColor = when (direction) {
+                                            SwipeToDismissBoxValue.StartToEnd -> StatusAvailable.copy(alpha = 0.18f)
+                                            SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.errorContainer
+                                            SwipeToDismissBoxValue.Settled -> Color.Transparent
+                                        }
+                                        val tint = if (isStartToEnd) StatusAvailable else MaterialTheme.colorScheme.onErrorContainer
+                                        val icon = if (isStartToEnd) Icons.Outlined.CheckCircle else Icons.Outlined.Cancel
+                                        val iconScale by animateFloatAsState(
+                                            targetValue = if (dismissState.targetValue != SwipeToDismissBoxValue.Settled) 1.15f else 0.85f,
+                                            label = "SosSwipeIconScale"
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(shape)
+                                                .background(bgColor)
+                                                .padding(horizontal = 20.dp),
+                                            contentAlignment = if (isStartToEnd) Alignment.CenterStart else Alignment.CenterEnd
+                                        ) {
+                                            if (direction != SwipeToDismissBoxValue.Settled) {
+                                                Icon(
+                                                    imageVector = icon,
+                                                    contentDescription = null,
+                                                    tint = tint,
+                                                    modifier = Modifier.scale(iconScale)
+                                                )
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    EmergencyItemCard(
+                                        request = req,
+                                        shape = shape,
+                                        isPostedByYou = isOwner,
+                                        showStatusBadge = selectedFilter == 1,
+                                        onClick = { onNavigateToEmergencyDetail(req.id) }
+                                    )
+                                }
+                            } else {
+                                EmergencyItemCard(
+                                    request = req,
+                                    shape = shape,
+                                    isPostedByYou = isOwner,
+                                    showStatusBadge = selectedFilter == 1,
+                                    onClick = { onNavigateToEmergencyDetail(req.id) }
+                                )
+                            }
                         }
                     }
                 }
@@ -218,6 +378,8 @@ fun segmentedListShape(index: Int, totalCount: Int): RoundedCornerShape {
 fun EmergencyItemCard(
     request: EmergencyRequest,
     shape: RoundedCornerShape = RoundedCornerShape(20.dp),
+    isPostedByYou: Boolean = false,
+    showStatusBadge: Boolean = false,
     onClick: () -> Unit
 ) {
     Surface(
@@ -276,15 +438,37 @@ fun EmergencyItemCard(
                         shape = RoundedCornerShape(6.dp),
                         color = if (request.isCritical) MaterialTheme.colorScheme.errorContainer else BrandCrimson.copy(alpha = 0.10f)
                     ) {
-                        Text(
-                            text = request.urgency.uppercase(),
+                        Row(
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            color = if (request.isCritical) MaterialTheme.colorScheme.error else BrandCrimson,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (request.isCritical) {
+                                val pulseTransition = rememberInfiniteTransition(label = "CriticalPulse")
+                                val dotAlpha by pulseTransition.animateFloat(
+                                    initialValue = 1f,
+                                    targetValue = 0.25f,
+                                    animationSpec = infiniteRepeatable(
+                                        animation = tween(durationMillis = 800),
+                                        repeatMode = RepeatMode.Reverse
+                                    ),
+                                    label = "DotAlpha"
+                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.error.copy(alpha = dotAlpha),
+                                    modifier = Modifier.size(6.dp)
+                                ) {}
+                            }
+                            Text(
+                                text = request.urgency.uppercase(),
+                                color = if (request.isCritical) MaterialTheme.colorScheme.error else BrandCrimson,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
 
@@ -309,6 +493,47 @@ fun EmergencyItemCard(
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
+
+                if (isPostedByYou || showStatusBadge) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (isPostedByYou) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    text = "Posted by you",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        if (showStatusBadge) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                Text(
+                                    text = request.statusDisplay,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

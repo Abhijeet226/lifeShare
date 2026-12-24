@@ -255,6 +255,43 @@ router.get('/list', async (req, res) => {
   }
 });
 
+// GET /api/emergency/my-requests - Authenticated: returns all emergencies posted by the caller
+router.get('/my-requests', authenticateToken, async (req, res) => {
+  try {
+    const callerId = req.user.id;
+    const callerEmail = (req.user.email || '').trim();
+    const orQuery = [];
+    if (mongoose.Types.ObjectId.isValid(callerId)) {
+      orQuery.push({ requester: new mongoose.Types.ObjectId(callerId) });
+    }
+    if (callerEmail) {
+      const escaped = callerEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      orQuery.push({ postedBy: new RegExp(`^${escaped}$`, 'i') });
+    }
+    if (orQuery.length === 0) {
+      return res.json({ success: true, count: 0, requests: [] });
+    }
+
+    const requests = await EmergencyRequest.find({ $or: orQuery })
+      .populate('cityId', 'name stateName location')
+      .sort({ createdAt: -1 });
+
+    const formattedRequests = requests.map((r) => {
+      const obj = r.toObject ? r.toObject() : { ...r };
+      obj.statusDisplay = getEmergencyStatusDisplay(r.status, r.unitsFulfilled || 0, r.unitsRequired || 1);
+      return obj;
+    });
+
+    res.json({
+      success: true,
+      count: formattedRequests.length,
+      requests: formattedRequests
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // GET /api/emergency/:id
 // =========================================================================
 // PHASE 2: STRICT DONOR JOURNEY STATE MACHINE

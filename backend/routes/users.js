@@ -386,14 +386,33 @@ router.post('/coordinator-onboard-donor', authenticateToken, async (req, res) =>
 });
 
 // DELETE /api/users/account
+// Soft-delete + anonymize so historical emergencies, responses, and donation certificates never become orphaned.
 router.delete('/account', authenticateToken, async (req, res) => {
   try {
-    // 1. Execute cascading lifecycle actions (cancels active emergencies created, halts donor transit, releases donors)
+    // 1. Cascade: cancels active emergencies, releases NOTIFIED/VIEWED/ACCEPTED/TRAVELLING/ARRIVED donors,
+    //    notifies affected donors/requesters/coordinators, clears DeviceTokens, and updates acceptedCount.
     await handleUserLifecycleChange(req.user.id, 'DELETED', 'User self-deleted account');
 
-    // 2. Anonymize/Purge user record
-    await User.findByIdAndDelete(req.user.id);
-    res.json({ success: true, message: 'Account, active emergencies, and engagements purged successfully.' });
+    // 2. Soft-delete & anonymize PII (keeps ObjectId intact for referential integrity)
+    const anonymizedEmail = `deleted_${req.user.id}@deleted.local`;
+    await User.findByIdAndUpdate(req.user.id, {
+      $set: {
+        name: 'Deleted User',
+        email: anonymizedEmail,
+        mobile: '',
+        password: null,
+        isAvailable: false,
+        isDeleted: true,
+        accountStatus: 'BLOCKED',
+        fcmToken: null,
+        fcmTokens: []
+      }
+    });
+
+    res.json({
+      success: true,
+      message: 'Account deactivated and anonymized. Active emergencies cancelled and responding donors notified.'
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

@@ -58,6 +58,7 @@ fun HomeScreen(
     var camps by remember { mutableStateOf<List<CampModel>>(ApiRepository.cachedCamps.orEmpty()) }
     var leaderboard by remember { mutableStateOf<List<LeaderboardDonor>>(ApiRepository.cachedLeaderboard.orEmpty()) }
     var platformStats by remember { mutableStateOf<PlatformStats?>(ApiRepository.cachedPlatformStats) }
+    var unreadNotificationCount by remember { mutableIntStateOf(0) }
     var showLeaderboardDialog by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
 
@@ -97,6 +98,12 @@ fun HomeScreen(
                 is NetworkResult.Success -> {
                     currentUser = profRes.data
                     dataManager.saveCurrentUser(profRes.data)
+                }
+                else -> {}
+            }
+            when (val notifRes = apiRepo.getNotifications()) {
+                is NetworkResult.Success -> {
+                    unreadNotificationCount = notifRes.data.count { !it.isRead }
                 }
                 else -> {}
             }
@@ -178,7 +185,25 @@ fun HomeScreen(
                             Icon(Icons.Default.Leaderboard, contentDescription = "Leaderboard", tint = MaterialTheme.colorScheme.primary)
                         }
                         IconButton(onClick = onNavigateToNotifications, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.Notifications, contentDescription = "Notifications")
+                            if (unreadNotificationCount > 0) {
+                                BadgedBox(
+                                    badge = {
+                                        Badge(
+                                            containerColor = BrandCrimson,
+                                            contentColor = Color.White
+                                        ) {
+                                            Text(
+                                                text = if (unreadNotificationCount > 99) "99+" else "$unreadNotificationCount",
+                                                fontSize = 10.sp
+                                            )
+                                        }
+                                    }
+                                ) {
+                                    Icon(Icons.Default.Notifications, contentDescription = "Notifications")
+                                }
+                            } else {
+                                Icon(Icons.Default.Notifications, contentDescription = "Notifications")
+                            }
                         }
                     }
                 }
@@ -293,8 +318,11 @@ fun HomeScreen(
                                 Column {
                                     Text(
                                         text = platformStats?.activeDonors?.toString() ?: "—",
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 17.sp,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 17.sp,
+                                            fontFeatureSettings = "tnum"
+                                        ),
                                         color = StatusAvailable
                                     )
                                     Text(
@@ -329,8 +357,11 @@ fun HomeScreen(
                                 Column {
                                     Text(
                                         text = platformStats?.districtsCount?.takeIf { it > 0 }?.toString() ?: "—",
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 17.sp,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 17.sp,
+                                            fontFeatureSettings = "tnum"
+                                        ),
                                         color = Color(0xFF1976D2)
                                     )
                                     Text(
@@ -710,90 +741,226 @@ fun HomeScreen(
                                 }
                             }
 
-                            // Full-Width Results Display (Soft blush-pink spotlight)
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = heroBlushContainerColor(),
-                                border = androidx.compose.foundation.BorderStroke(0.5.dp, heroBlushBorderColor()),
-                                modifier = Modifier.fillMaxWidth()
+                            // Parse blood groups cleanly into individual pill tokens
+                            val parseGroups: (String) -> List<String> = { raw ->
+                                Regex("(AB|A|B|O)[+-]")
+                                    .findAll(raw)
+                                    .map { it.value }
+                                    .distinct()
+                                    .toList()
+                            }
+                            val donateGroups = remember(donateTo) { parseGroups(donateTo) }
+                            val receiveGroups = remember(receiveFrom) { parseGroups(receiveFrom) }
+
+                            // Google Pixel / Gmail Expressive segmented compatibility rows
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                // Can Donate To
+                                Surface(
+                                    shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    // CAN DONATE TO Row
-                                    Column {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Surface(
-                                                shape = RoundedCornerShape(6.dp),
-                                                color = BrandCrimsonContainer
-                                            ) {
-                                                Text(
-                                                    text = "CAN DONATE TO",
-                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = BrandOnCrimsonContainer
-                                                )
-                                            }
-                                        }
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = donateTo,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f))
-
-                                    // CAN RECEIVE FROM Row
-                                    Column {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Surface(
-                                                shape = RoundedCornerShape(6.dp),
-                                                color = StatusAvailableContainer
-                                            ) {
-                                                Text(
-                                                    text = "CAN RECEIVE FROM",
-                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = Color(0xFF1B5E20)
-                                                )
-                                            }
-                                        }
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = receiveFrom,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f))
-
-                                    // Clinical Note & Trait
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.Top
                                     ) {
-                                        Icon(
-                                            Icons.Default.Info,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(15.dp).padding(top = 1.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = traitDesc,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = BrandCrimson.copy(alpha = 0.12f),
+                                            modifier = Modifier.size(34.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    Icons.Outlined.VolunteerActivism,
+                                                    contentDescription = null,
+                                                    tint = BrandCrimson,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Can donate to",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            if (donateGroups.isNotEmpty()) {
+                                                Row(
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                ) {
+                                                    donateGroups.take(4).forEach { bg ->
+                                                        Surface(
+                                                            shape = RoundedCornerShape(8.dp),
+                                                            color = MaterialTheme.colorScheme.primaryContainer
+                                                        ) {
+                                                            Text(
+                                                                text = bg,
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                                maxLines = 1,
+                                                                softWrap = false,
+                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                if (donateGroups.size > 4) {
+                                                    Spacer(modifier = Modifier.height(6.dp))
+                                                    Row(
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        donateGroups.drop(4).forEach { bg ->
+                                                            Surface(
+                                                                shape = RoundedCornerShape(8.dp),
+                                                                color = MaterialTheme.colorScheme.primaryContainer
+                                                            ) {
+                                                                Text(
+                                                                    text = bg,
+                                                                    style = MaterialTheme.typography.labelMedium,
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                                    maxLines = 1,
+                                                                    softWrap = false,
+                                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            } else {
+                                                Text(
+                                                    text = donateTo,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
                                     }
                                 }
+
+                                // Can Receive From
+                                Surface(
+                                    shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 16.dp, bottomEnd = 16.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = StatusAvailable.copy(alpha = 0.14f),
+                                            modifier = Modifier.size(34.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    Icons.Outlined.Bloodtype,
+                                                    contentDescription = null,
+                                                    tint = StatusAvailable,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Can receive from",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            if (receiveGroups.isNotEmpty()) {
+                                                Row(
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                ) {
+                                                    receiveGroups.take(4).forEach { bg ->
+                                                        Surface(
+                                                            shape = RoundedCornerShape(8.dp),
+                                                            color = StatusAvailable.copy(alpha = 0.14f)
+                                                        ) {
+                                                            Text(
+                                                                text = bg,
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = StatusAvailable,
+                                                                maxLines = 1,
+                                                                softWrap = false,
+                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                if (receiveGroups.size > 4) {
+                                                    Spacer(modifier = Modifier.height(6.dp))
+                                                    Row(
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        receiveGroups.drop(4).forEach { bg ->
+                                                            Surface(
+                                                                shape = RoundedCornerShape(8.dp),
+                                                                color = StatusAvailable.copy(alpha = 0.14f)
+                                                            ) {
+                                                                Text(
+                                                                    text = bg,
+                                                                    style = MaterialTheme.typography.labelMedium,
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    color = StatusAvailable,
+                                                                    maxLines = 1,
+                                                                    softWrap = false,
+                                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            } else {
+                                                Text(
+                                                    text = receiveFrom,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Subtle Clinical Note
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Info,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(15.dp).padding(top = 2.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = traitDesc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }

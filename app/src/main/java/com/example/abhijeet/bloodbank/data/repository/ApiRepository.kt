@@ -675,6 +675,28 @@ class ApiRepository private constructor() {
         }
     }
 
+    suspend fun getMyEmergencies(): NetworkResult<List<EmergencyRequest>> {
+        val request = Request.Builder().url("$baseUrl/emergencies/my-requests").get().build()
+        return when (val res = executeRequest(request)) {
+            is NetworkResult.Success -> {
+                val json = res.data
+                val list = mutableListOf<EmergencyRequest>()
+                val arr = when {
+                    json.has("requests") && json.get("requests").isJsonArray -> json.getAsJsonArray("requests")
+                    json.has("emergencies") && json.get("emergencies").isJsonArray -> json.getAsJsonArray("emergencies")
+                    json.has("data") && json.get("data").isJsonArray -> json.getAsJsonArray("data")
+                    else -> null
+                }
+                arr?.forEach { elem ->
+                    if (elem.isJsonObject) list.add(gson.fromJson(elem, EmergencyRequest::class.java))
+                }
+                NetworkResult.Success(list)
+            }
+            is NetworkResult.Error -> res
+            is NetworkResult.Loading -> NetworkResult.Loading
+        }
+    }
+
     suspend fun getEmergencyDetail(emergencyId: String): NetworkResult<EmergencyDetailResponse> {
         val request = Request.Builder().url("$baseUrl/emergencies/$emergencyId").get().build()
         return when (val res = executeRequest(request)) {

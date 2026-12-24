@@ -4,7 +4,12 @@ import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.draw.scale
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -48,6 +53,7 @@ fun MainContainerScreen(
     val isAdmin = currentUser?.isAdmin == true
     val isCoordinator = !isAdmin && currentUser?.isCoordinator == true
 
+    var previewDonorHome by rememberSaveable { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableStateOf(BottomNavTab.Home) }
     val saveableStateHolder = rememberSaveableStateHolder()
     var isBottomBarVisible by remember { mutableStateOf(true) }
@@ -127,15 +133,23 @@ fun MainContainerScreen(
                     BottomNavTab.ALL.forEach { tab ->
                         val isSelected = selectedTab == tab
                         val tabLabel = when {
-                            tab == BottomNavTab.Home && isAdmin -> "Console"
-                            tab == BottomNavTab.Home && isCoordinator -> "Desk"
+                            tab == BottomNavTab.Home && isAdmin && !previewDonorHome -> "Console"
+                            tab == BottomNavTab.Home && isCoordinator && !previewDonorHome -> "Desk"
                             else -> tab.title
                         }
                         val tabIcon = when {
-                            tab == BottomNavTab.Home && isAdmin -> if (isSelected) Icons.Filled.AdminPanelSettings else Icons.Outlined.AdminPanelSettings
-                            tab == BottomNavTab.Home && isCoordinator -> if (isSelected) Icons.Filled.VerifiedUser else Icons.Outlined.VerifiedUser
+                            tab == BottomNavTab.Home && isAdmin && !previewDonorHome -> if (isSelected) Icons.Filled.AdminPanelSettings else Icons.Outlined.AdminPanelSettings
+                            tab == BottomNavTab.Home && isCoordinator && !previewDonorHome -> if (isSelected) Icons.Filled.VerifiedUser else Icons.Outlined.VerifiedUser
                             else -> getTabIcon(tab, isSelected)
                         }
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (isSelected) 1.12f else 1.0f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium
+                            ),
+                            label = "NavIconScale"
+                        )
                         NavigationBarItem(
                             selected = isSelected,
                             onClick = {
@@ -161,13 +175,15 @@ fun MainContainerScreen(
                                     ) {
                                         Icon(
                                             imageVector = tabIcon,
-                                            contentDescription = tabLabel
+                                            contentDescription = tabLabel,
+                                            modifier = Modifier.scale(iconScale)
                                         )
                                     }
                                 } else {
                                     Icon(
                                         imageVector = tabIcon,
-                                        contentDescription = tabLabel
+                                        contentDescription = tabLabel,
+                                        modifier = Modifier.scale(iconScale)
                                     )
                                 }
                             },
@@ -192,44 +208,55 @@ fun MainContainerScreen(
                 .fillMaxSize()
                 .padding(bottom = if (isBottomBarVisible) padding.calculateBottomPadding() else 0.dp)
         ) {
-            saveableStateHolder.SaveableStateProvider(selectedTab.name) {
-                when (selectedTab) {
-                    BottomNavTab.Home -> when {
-                        isAdmin -> AdminDashboardScreen(
-                            onNavigateBack = { selectedTab = BottomNavTab.Profile },
-                            showBackButton = false
-                        )
-                        isCoordinator -> CoordinatorVerificationScreen(
-                            onNavigateBack = { selectedTab = BottomNavTab.Profile },
-                            showBackButton = false,
-                            onBroadcastSos = onNavigateToCreateEmergency
-                        )
-                        else -> HomeScreen(
+            Crossfade(
+                targetState = selectedTab,
+                animationSpec = tween(durationMillis = 180),
+                label = "BottomTabCrossfade"
+            ) { currentTab ->
+                saveableStateHolder.SaveableStateProvider(currentTab.name) {
+                    when (currentTab) {
+                        BottomNavTab.Home -> when {
+                            isAdmin && !previewDonorHome -> AdminDashboardScreen(
+                                onNavigateBack = { selectedTab = BottomNavTab.Profile },
+                                showBackButton = false
+                            )
+                            isCoordinator && !previewDonorHome -> CoordinatorVerificationScreen(
+                                onNavigateBack = { selectedTab = BottomNavTab.Profile },
+                                showBackButton = false,
+                                onBroadcastSos = onNavigateToCreateEmergency
+                            )
+                            else -> HomeScreen(
+                                onNavigateToEmergencyDetail = onNavigateToEmergencyDetail,
+                                onNavigateToSOSBroadcast = onNavigateToCreateEmergency,
+                                onNavigateToSearch = { selectedTab = BottomNavTab.Search },
+                                onNavigateToNotifications = onNavigateToNotifications,
+                                onNavigateToHistory = onNavigateToHistory,
+                                onNavigateToCoordinator = onNavigateToCoordinator,
+                                onNavigateToAdmin = onNavigateToAdmin
+                            )
+                        }
+                        BottomNavTab.Emergency -> EmergencyScreen(
                             onNavigateToEmergencyDetail = onNavigateToEmergencyDetail,
-                            onNavigateToSOSBroadcast = onNavigateToCreateEmergency,
-                            onNavigateToSearch = { selectedTab = BottomNavTab.Search },
-                            onNavigateToNotifications = onNavigateToNotifications,
+                            onNavigateToCreateEmergency = onNavigateToCreateEmergency
+                        )
+                        BottomNavTab.Search -> SearchScreen()
+                        BottomNavTab.Profile -> ProfileScreen(
+                            onNavigateToUpdateProfile = onNavigateToUpdateProfile,
+                            onNavigateToUpdatePassword = onNavigateToUpdatePassword,
                             onNavigateToHistory = onNavigateToHistory,
+                            onNavigateToSettings = onNavigateToSettings,
+                            onNavigateToFeedback = onNavigateToFeedback,
+                            onNavigateToAbout = onNavigateToAbout,
+                            onNavigateToAdmin = onNavigateToAdmin,
                             onNavigateToCoordinator = onNavigateToCoordinator,
-                            onNavigateToAdmin = onNavigateToAdmin
+                            isPreviewingDonorHome = previewDonorHome,
+                            onToggleDonorHomePreview = {
+                                previewDonorHome = !previewDonorHome
+                                selectedTab = BottomNavTab.Home
+                            },
+                            onLogout = onLogout
                         )
                     }
-                    BottomNavTab.Emergency -> EmergencyScreen(
-                        onNavigateToEmergencyDetail = onNavigateToEmergencyDetail,
-                        onNavigateToCreateEmergency = onNavigateToCreateEmergency
-                    )
-                    BottomNavTab.Search -> SearchScreen()
-                    BottomNavTab.Profile -> ProfileScreen(
-                        onNavigateToUpdateProfile = onNavigateToUpdateProfile,
-                        onNavigateToUpdatePassword = onNavigateToUpdatePassword,
-                        onNavigateToHistory = onNavigateToHistory,
-                        onNavigateToSettings = onNavigateToSettings,
-                        onNavigateToFeedback = onNavigateToFeedback,
-                        onNavigateToAbout = onNavigateToAbout,
-                        onNavigateToAdmin = onNavigateToAdmin,
-                        onNavigateToCoordinator = onNavigateToCoordinator,
-                        onLogout = onLogout
-                    )
                 }
             }
         }

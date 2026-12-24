@@ -61,6 +61,8 @@ fun ProfileScreen(
     onNavigateToAbout: () -> Unit,
     onNavigateToAdmin: () -> Unit = {},
     onNavigateToCoordinator: () -> Unit = {},
+    isPreviewingDonorHome: Boolean = false,
+    onToggleDonorHomePreview: () -> Unit = {},
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
@@ -692,6 +694,17 @@ fun ProfileScreen(
                 }
                 if (user?.isCoordinator == true || user?.isAdmin == true) {
                     add(Triple(Icons.Default.VerifiedUser, "Hospital Desk 2FA Verification" to "Scan donor passes & certify units at counter", onNavigateToCoordinator))
+                    val switchTitle = if (isPreviewingDonorHome) {
+                        if (user?.isAdmin == true) "Back to Admin Console" else "Back to Hospital Desk"
+                    } else {
+                        "View Donor Home"
+                    }
+                    val switchSub = if (isPreviewingDonorHome) {
+                        "Return to your primary role workspace"
+                    } else {
+                        "Preview the donor feed & compatibility matrix"
+                    }
+                    add(Triple(Icons.Default.SwapHoriz, switchTitle to switchSub, onToggleDonorHomePreview))
                 }
             }
 

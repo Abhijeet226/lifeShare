@@ -8,13 +8,22 @@ import android.location.Location
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.viewinterop.AndroidView
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.XYTileSource
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import java.io.File
+
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -38,6 +47,19 @@ import com.google.gson.JsonObject
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.launch
+
+private val PREVIEW_HUMANITARIAN_HOT = XYTileSource(
+    "HOT-Preview",
+    1,
+    19,
+    256,
+    ".png",
+    arrayOf(
+        "https://a.tile.openstreetmap.fr/hot/",
+        "https://b.tile.openstreetmap.fr/hot/",
+        "https://c.tile.openstreetmap.fr/hot/"
+    )
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -461,6 +483,83 @@ fun EmergencyDetailScreen(
                                     Icon(Icons.Default.Directions, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("Navigate", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                                }
+                            }
+
+                            // Google Messages-style Mini Hospital Map Preview
+                            val mapLat = emergency.hospitalLatitude
+                            val mapLng = emergency.hospitalLongitude
+                            if (mapLat != 0.0 && mapLng != 0.0) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(124.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable {
+                                            openTurnByTurnNavigation(mapLat, mapLng, emergency.hospital.ifBlank { "Hospital" })
+                                        }
+                                ) {
+                                    AndroidView(
+                                        modifier = Modifier.fillMaxSize(),
+                                        factory = { ctx ->
+                                            val osmConfig = Configuration.getInstance()
+                                            val prefs = ctx.getSharedPreferences("${ctx.packageName}_preferences", android.content.Context.MODE_PRIVATE)
+                                            osmConfig.load(ctx, prefs)
+                                            osmConfig.userAgentValue = "LifeShare-EmergencyDonorTracking/2.1 (contact: abhijeet.pradhan226@gmail.com; android)"
+                                            val osmBasePath = File(ctx.cacheDir, "osmdroid")
+                                            val osmTilesPath = File(osmBasePath, "tiles")
+                                            if (!osmTilesPath.exists()) osmTilesPath.mkdirs()
+                                            osmConfig.osmdroidBasePath = osmBasePath
+                                            osmConfig.osmdroidTileCache = osmTilesPath
+
+                                            MapView(ctx).apply {
+                                                setTileSource(PREVIEW_HUMANITARIAN_HOT)
+                                                setMultiTouchControls(false)
+                                                isTilesScaledToDpi = true
+                                                zoomController.setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER)
+                                                controller.setZoom(15.0)
+                                                controller.setCenter(GeoPoint(mapLat, mapLng))
+                                                setOnTouchListener { _, _ -> true }
+                                                onResume()
+                                            }
+                                        },
+                                        update = { map ->
+                                            map.controller.setCenter(GeoPoint(mapLat, mapLng))
+                                        }
+                                    )
+                                    // Centered hospital pin
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = BrandCrimson,
+                                        border = BorderStroke(2.dp, Color.White),
+                                        shadowElevation = 3.dp,
+                                        modifier = Modifier.size(30.dp).align(Alignment.Center)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Default.LocalHospital, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                        }
+                                    }
+                                    // Subtle bottom-left location chip
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                                        modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
+                                            Text(
+                                                text = emergency.city.ifBlank { "Open in Maps" },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -6,16 +6,21 @@ import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,16 +30,22 @@ import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.abhijeet.bloodbank.data.model.InAppNotification
@@ -42,10 +53,11 @@ import com.example.abhijeet.bloodbank.data.model.NetworkResult
 import com.example.abhijeet.bloodbank.data.model.UserProfile
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
 import com.example.abhijeet.bloodbank.data.repository.DataManager
+import com.example.abhijeet.bloodbank.ui.components.ShimmerDonorRow
 import com.example.abhijeet.bloodbank.ui.theme.*
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun NotificationCenterScreen(
     onNavigateBack: () -> Unit,
@@ -57,83 +69,203 @@ fun NotificationCenterScreen(
     onNavigateToCoordinator: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val apiRepo = remember { ApiRepository.getInstance() }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(rememberTopAppBarState())
 
     var selectedChannel by remember { mutableStateOf("ALL") }
     var notifications by remember { mutableStateOf<List<InAppNotification>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
+    var isRefreshing by remember { mutableStateOf(false) }
+    var showClearAllDialog by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val isSelectionMode = selectedIds.isNotEmpty()
 
-    fun loadNotifications() {
-        isLoading = true
+    fun loadNotifications(pullRefresh: Boolean = false) {
+        if (pullRefresh) isRefreshing = true else isLoading = true
         coroutineScope.launch {
             when (val res = apiRepo.getNotifications(if (selectedChannel == "ALL") null else selectedChannel)) {
                 is NetworkResult.Success -> {
                     notifications = res.data
-                    isLoading = false
                 }
-                else -> {
-                    isLoading = false
-                }
+                else -> {}
             }
+            isLoading = false
+            isRefreshing = false
         }
     }
 
     fun markAllRead() {
         coroutineScope.launch {
             apiRepo.markAllNotificationsRead(if (selectedChannel == "ALL") null else selectedChannel)
-            loadNotifications()
+            notifications = notifications.map { it.copy(isRead = true) }
+            snackbarHostState.showSnackbar("All marked as read")
         }
     }
 
     fun clearAll() {
         coroutineScope.launch {
             apiRepo.clearAllNotifications(if (selectedChannel == "ALL") null else selectedChannel)
+            selectedIds = emptySet()
             loadNotifications()
+            snackbarHostState.showSnackbar("Notifications cleared")
         }
     }
 
-    fun deleteSingle(id: String) {
+    fun dismissGroupWithUndo(groupItems: List<InAppNotification>) {
+        val groupIds = groupItems.map { it.id }.toSet()
+        val backup = notifications
+        notifications = notifications.filterNot { it.id in groupIds }
+        selectedIds = selectedIds - groupIds
+
         coroutineScope.launch {
-            apiRepo.deleteNotification(id)
-            notifications = notifications.filter { it.id != id }
+            val result = snackbarHostState.showSnackbar(
+                message = if (groupItems.size > 1) "${groupItems.size} updates dismissed" else "Notification dismissed",
+                actionLabel = "UNDO",
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                notifications = backup
+            } else {
+                groupItems.forEach { apiRepo.deleteNotification(it.id) }
+            }
         }
+    }
+
+    fun toggleGroupRead(groupItems: List<InAppNotification>) {
+        val groupIds = groupItems.map { it.id }.toSet()
+        val markAsRead = groupItems.any { !it.isRead }
+        notifications = notifications.map { n ->
+            if (n.id in groupIds) n.copy(isRead = markAsRead) else n
+        }
+        coroutineScope.launch {
+            if (markAsRead) {
+                groupItems.filter { !it.isRead }.forEach { apiRepo.markNotificationRead(it.id) }
+            }
+            snackbarHostState.showSnackbar(if (markAsRead) "Marked as read" else "Marked as unread")
+        }
+    }
+
+    fun batchMarkRead() {
+        val targets = notifications.filter { it.id in selectedIds && !it.isRead }
+        val ids = selectedIds
+        notifications = notifications.map { if (it.id in ids) it.copy(isRead = true) else it }
+        selectedIds = emptySet()
+        coroutineScope.launch {
+            targets.forEach { apiRepo.markNotificationRead(it.id) }
+            snackbarHostState.showSnackbar("${ids.size} marked as read")
+        }
+    }
+
+    fun batchDelete() {
+        val targets = notifications.filter { it.id in selectedIds }
+        selectedIds = emptySet()
+        dismissGroupWithUndo(targets)
     }
 
     LaunchedEffect(selectedChannel) {
+        selectedIds = emptySet()
         loadNotifications()
     }
 
-    Scaffold(
-        topBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.background,
-                modifier = Modifier.fillMaxWidth().statusBarsPadding()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+    if (showClearAllDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearAllDialog = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(24.dp),
+            icon = { Icon(Icons.Outlined.DeleteSweep, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text("Clear notifications?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    if (selectedChannel == "ALL") "This removes all notifications from your inbox."
+                    else "This removes all $selectedChannel notifications from your inbox.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearAllDialog = false
+                        clearAll()
+                    }
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Clear All", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearAllDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            if (isSelectionMode) {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        scrolledContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                    ),
+                    navigationIcon = {
+                        IconButton(onClick = { selectedIds = emptySet() }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = "Cancel selection")
+                        }
+                    },
+                    title = {
+                        Text(
+                            "${selectedIds.size} selected",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    actions = {
+                        IconButton(onClick = { batchMarkRead() }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Outlined.MarkEmailRead, contentDescription = "Mark selected read")
+                        }
+                        IconButton(onClick = { batchDelete() }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Outlined.Delete, contentDescription = "Delete selected", tint = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                )
+            } else {
+                TopAppBar(
+                    scrollBehavior = scrollBehavior,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ),
+                    navigationIcon = {
                         IconButton(onClick = onNavigateBack, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Notification Center", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { markAllRead() }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.DoneAll, contentDescription = "Mark All Read", tint = MaterialTheme.colorScheme.primary)
+                    },
+                    title = {
+                        Text(
+                            "Notifications",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    },
+                    actions = {
+                        if (notifications.any { !it.isRead }) {
+                            IconButton(onClick = { markAllRead() }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Default.DoneAll, contentDescription = "Mark All Read", tint = MaterialTheme.colorScheme.primary)
+                            }
                         }
-                        IconButton(onClick = { clearAll() }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.DeleteSweep, contentDescription = "Clear All")
+                        if (notifications.isNotEmpty()) {
+                            IconButton(onClick = { showClearAllDialog = true }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Outlined.DeleteSweep, contentDescription = "Clear All")
+                            }
                         }
                     }
-                }
+                )
             }
         }
     ) { padding ->
@@ -153,194 +285,324 @@ fun NotificationCenterScreen(
                     FilterChip(
                         selected = selectedChannel == ch,
                         onClick = { selectedChannel = ch },
-                        label = { Text(ch) },
+                        label = {
+                            Text(
+                                ch.lowercase().replaceFirstChar { it.uppercase() },
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
                         shape = RoundedCornerShape(12.dp)
                     )
                 }
             }
 
-            if (isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = BrandCrimson)
-                }
-            } else if (notifications.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Outlined.NotificationsOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(56.dp))
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text("All Caught Up!", fontWeight = FontWeight.Bold)
-                        Text("You have no notifications in this channel.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = { loadNotifications(pullRefresh = true) },
+                modifier = Modifier.fillMaxSize()
+            ) {
+                if (isLoading && notifications.isEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        repeat(5) { ShimmerDonorRow() }
                     }
-                }
-            } else {
-                // Group notifications by emergency ID or sender to prevent spam
-                val groupedList = remember(notifications) {
-                    val map = linkedMapOf<String, MutableList<InAppNotification>>()
-                    notifications.forEach { notif ->
-                        val groupKey = notif.requestId?.ifBlank { null }
-                            ?: notif.emergencyId?.ifBlank { null }
-                            ?: notif.data?.requestId?.ifBlank { null }
-                            ?: notif.data?.emergencyId?.ifBlank { null }
-                            ?: notif.id
-                        map.getOrPut(groupKey) { mutableListOf() }.add(notif)
+                } else if (notifications.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.size(64.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Outlined.NotificationsOff,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text("All caught up", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                "You have no notifications in this channel.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     }
-                    map.values.toList()
-                }
+                } else {
+                    // Group notifications by emergency ID or sender to prevent spam
+                    val groupedList = remember(notifications) {
+                        val map = linkedMapOf<String, MutableList<InAppNotification>>()
+                        notifications.forEach { notif ->
+                            val groupKey = notif.requestId?.ifBlank { null }
+                                ?: notif.emergencyId?.ifBlank { null }
+                                ?: notif.data?.requestId?.ifBlank { null }
+                                ?: notif.data?.emergencyId?.ifBlank { null }
+                                ?: notif.id
+                            map.getOrPut(groupKey) { mutableListOf() }.add(notif)
+                        }
+                        map.values.toList()
+                    }
 
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(vertical = 8.dp)
-                ) {
-                    items(groupedList, key = { it.first().id }) { groupItems ->
-                        val notif = groupItems.first()
-                        val hasMultiple = groupItems.size > 1
-                        var isExpanded by remember { mutableStateOf(false) }
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)
+                    ) {
+                        itemsIndexed(
+                            items = groupedList,
+                            key = { _, items -> items.first().id }
+                        ) { index, groupItems ->
+                            val notif = groupItems.first()
+                            val hasMultiple = groupItems.size > 1
+                            val isUnread = groupItems.any { !it.isRead }
+                            val groupIds = remember(groupItems) { groupItems.map { it.id }.toSet() }
+                            val isSelected = groupIds.any { it in selectedIds }
+                            var isExpanded by remember { mutableStateOf(false) }
+                            val shape = segmentedListShape(index, groupedList.size)
 
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    // 1. Mark as read on backend
-                                    groupItems.filter { !it.isRead }.forEach { unreadItem ->
-                                        coroutineScope.launch {
-                                            apiRepo.markNotificationRead(unreadItem.id)
+                            val dismissState = rememberSwipeToDismissBoxState(
+                                positionalThreshold = { it * 0.35f },
+                                confirmValueChange = { target ->
+                                    when (target) {
+                                        SwipeToDismissBoxValue.StartToEnd -> {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            toggleGroupRead(groupItems)
+                                            false // Snap back cleanly like Gmail
                                         }
+                                        SwipeToDismissBoxValue.EndToStart -> {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            dismissGroupWithUndo(groupItems)
+                                            true
+                                        }
+                                        SwipeToDismissBoxValue.Settled -> false
                                     }
-                                    notifications = notifications.map { n ->
-                                        if (groupItems.any { it.id == n.id }) n.copy(isRead = true) else n
-                                    }
+                                }
+                            )
 
-                                    val type = notif.type.uppercase()
-                                    val channel = notif.channel.uppercase()
-                                    val reqId = notif.requestId?.ifBlank { null }
-                                        ?: notif.emergencyId?.ifBlank { null }
-                                        ?: notif.data?.requestId?.ifBlank { null }
-                                        ?: notif.data?.emergencyId?.ifBlank { null }
-                                    val certId = notif.certificateId?.ifBlank { null }
-                                        ?: notif.data?.certificateId?.ifBlank { null }
-
-                                    if (type == "DONOR_ACCEPTED" || type == "DONOR_TRAVELLING" || type == "DONOR_ARRIVED" || notif.status == "TRAVELLING" || notif.status == "ACCEPTED") {
-                                        if (!reqId.isNullOrBlank()) {
-                                            onNavigateToTracking(reqId)
-                                        } else {
-                                            onNavigateToEmergency(reqId.orEmpty())
-                                        }
-                                    } else if (channel == "CHAT" || type == "CHAT_MESSAGE" || notif.data?.chatRoomId != null) {
-                                        if (!reqId.isNullOrBlank()) {
-                                            onNavigateToChat(reqId)
-                                        }
-                                    } else if (channel == "CERTIFICATES" || type == "DONATION_VERIFIED" || type == "CERTIFICATE_ISSUED") {
-                                        if (!certId.isNullOrBlank()) {
-                                            onNavigateToCertificate(certId)
-                                        } else {
-                                            onNavigateToHistory()
-                                        }
-                                    } else if (type == "COORDINATOR_ALERT" || type == "DONOR_REACHED") {
-                                        onNavigateToCoordinator()
-                                    } else if (channel == "EMERGENCY" || type == "EMERGENCY_REQUEST" || !reqId.isNullOrBlank()) {
-                                        if (!reqId.isNullOrBlank()) {
-                                            onNavigateToEmergency(reqId)
-                                        }
-                                    } else if (notif.actionUrl.isNotBlank()) {
-                                        try {
-                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(notif.actionUrl))
-                                            context.startActivity(intent)
-                                        } catch (e: Exception) {}
+                            SwipeToDismissBox(
+                                state = dismissState,
+                                enableDismissFromStartToEnd = !isSelectionMode,
+                                enableDismissFromEndToStart = !isSelectionMode,
+                                backgroundContent = {
+                                    val direction = dismissState.dismissDirection
+                                    val isStartToEnd = direction == SwipeToDismissBoxValue.StartToEnd
+                                    val bgColor = when (direction) {
+                                        SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primaryContainer
+                                        SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.errorContainer
+                                        SwipeToDismissBoxValue.Settled -> Color.Transparent
                                     }
-                                },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (groupItems.all { it.isRead }) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant
-                            ),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Surface(
-                                        modifier = Modifier.size(40.dp),
-                                        shape = CircleShape,
-                                        color = when (notif.channel) {
-                                            "EMERGENCY" -> BrandCrimson.copy(alpha = 0.15f)
-                                            "CERTIFICATES" -> StatusAvailable.copy(alpha = 0.15f)
-                                            else -> MaterialTheme.colorScheme.primaryContainer
-                                        }
+                                    val iconTint = if (isStartToEnd) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
+                                    val icon = when {
+                                        isStartToEnd && isUnread -> Icons.Outlined.MarkEmailRead
+                                        isStartToEnd -> Icons.Outlined.MarkEmailUnread
+                                        else -> Icons.Outlined.Delete
+                                    }
+                                    val iconScale by animateFloatAsState(
+                                        targetValue = if (dismissState.targetValue != SwipeToDismissBoxValue.Settled) 1.15f else 0.85f,
+                                        label = "SwipeIconScale"
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(shape)
+                                            .background(bgColor)
+                                            .padding(horizontal = 20.dp),
+                                        contentAlignment = if (isStartToEnd) Alignment.CenterStart else Alignment.CenterEnd
                                     ) {
-                                        Box(contentAlignment = Alignment.Center) {
+                                        if (direction != SwipeToDismissBoxValue.Settled) {
                                             Icon(
-                                                when (notif.channel) {
-                                                    "EMERGENCY" -> Icons.Default.Emergency
-                                                    "CERTIFICATES" -> Icons.Default.Verified
-                                                    "CHAT" -> Icons.AutoMirrored.Filled.Chat
-                                                    else -> Icons.Default.Notifications
-                                                },
+                                                imageVector = icon,
                                                 contentDescription = null,
-                                                tint = when (notif.channel) {
-                                                    "EMERGENCY" -> BrandCrimson
-                                                    "CERTIFICATES" -> StatusAvailable
-                                                    else -> MaterialTheme.colorScheme.primary
-                                                }
+                                                tint = iconTint,
+                                                modifier = Modifier.scale(iconScale)
                                             )
                                         }
                                     }
-                                    Spacer(modifier = Modifier.width(14.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
+                                }
+                            ) {
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(shape)
+                                        .combinedClickable(
+                                            onClick = {
+                                                if (isSelectionMode) {
+                                                    selectedIds = if (isSelected) selectedIds - groupIds else selectedIds + groupIds
+                                                    return@combinedClickable
+                                                }
+                                                // Mark as read on backend
+                                                groupItems.filter { !it.isRead }.forEach { unreadItem ->
+                                                    coroutineScope.launch {
+                                                        apiRepo.markNotificationRead(unreadItem.id)
+                                                    }
+                                                }
+                                                notifications = notifications.map { n ->
+                                                    if (n.id in groupIds) n.copy(isRead = true) else n
+                                                }
+
+                                                val type = notif.type.uppercase()
+                                                val channel = notif.channel.uppercase()
+                                                val reqId = notif.requestId?.ifBlank { null }
+                                                    ?: notif.emergencyId?.ifBlank { null }
+                                                    ?: notif.data?.requestId?.ifBlank { null }
+                                                    ?: notif.data?.emergencyId?.ifBlank { null }
+                                                val certId = notif.certificateId?.ifBlank { null }
+                                                    ?: notif.data?.certificateId?.ifBlank { null }
+
+                                                if (type == "DONOR_ACCEPTED" || type == "DONOR_TRAVELLING" || type == "DONOR_ARRIVED" || notif.status == "TRAVELLING" || notif.status == "ACCEPTED") {
+                                                    if (!reqId.isNullOrBlank()) onNavigateToTracking(reqId) else onNavigateToEmergency(reqId.orEmpty())
+                                                } else if (channel == "CHAT" || type == "CHAT_MESSAGE" || notif.data?.chatRoomId != null) {
+                                                    if (!reqId.isNullOrBlank()) onNavigateToChat(reqId)
+                                                } else if (channel == "CERTIFICATES" || type == "DONATION_VERIFIED" || type == "CERTIFICATE_ISSUED") {
+                                                    if (!certId.isNullOrBlank()) onNavigateToCertificate(certId) else onNavigateToHistory()
+                                                } else if (type == "COORDINATOR_ALERT" || type == "DONOR_REACHED") {
+                                                    onNavigateToCoordinator()
+                                                } else if (channel == "EMERGENCY" || type == "EMERGENCY_REQUEST" || !reqId.isNullOrBlank()) {
+                                                    if (!reqId.isNullOrBlank()) onNavigateToEmergency(reqId)
+                                                } else if (notif.actionUrl.isNotBlank()) {
+                                                    try {
+                                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(notif.actionUrl))
+                                                        context.startActivity(intent)
+                                                    } catch (_: Exception) {}
+                                                }
+                                            },
+                                            onLongClick = {
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                selectedIds = if (isSelected) selectedIds - groupIds else selectedIds + groupIds
+                                            }
+                                        ),
+                                    shape = shape,
+                                    color = when {
+                                        isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                                        isUnread -> MaterialTheme.colorScheme.surfaceContainerLow
+                                        else -> MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
+                                    },
+                                    shadowElevation = 0.dp
+                                ) {
+                                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(notif.title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
-                                            if (hasMultiple) {
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Surface(
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    color = BrandCrimson.copy(alpha = 0.15f)
-                                                ) {
+                                            Surface(
+                                                modifier = Modifier.size(40.dp),
+                                                shape = CircleShape,
+                                                color = if (isSelected) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else when (notif.channel) {
+                                                    "EMERGENCY" -> BrandCrimson.copy(alpha = 0.14f)
+                                                    "CERTIFICATES" -> StatusAvailable.copy(alpha = 0.14f)
+                                                    else -> MaterialTheme.colorScheme.primaryContainer
+                                                }
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    if (isSelected) {
+                                                        Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
+                                                    } else {
+                                                        Icon(
+                                                            when (notif.channel) {
+                                                                "EMERGENCY" -> Icons.Default.Emergency
+                                                                "CERTIFICATES" -> Icons.Default.Verified
+                                                                "CHAT" -> Icons.AutoMirrored.Filled.Chat
+                                                                else -> Icons.Default.Notifications
+                                                            },
+                                                            contentDescription = null,
+                                                            tint = when (notif.channel) {
+                                                                "EMERGENCY" -> BrandCrimson
+                                                                "CERTIFICATES" -> StatusAvailable
+                                                                else -> MaterialTheme.colorScheme.primary
+                                                            },
+                                                            modifier = Modifier.size(20.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.width(12.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    if (isUnread) {
+                                                        Surface(
+                                                            shape = CircleShape,
+                                                            color = if (notif.channel == "EMERGENCY") BrandCrimson else MaterialTheme.colorScheme.primary,
+                                                            modifier = Modifier.size(7.dp)
+                                                        ) {}
+                                                        Spacer(modifier = Modifier.width(6.dp))
+                                                    }
                                                     Text(
-                                                        text = "${groupItems.size} updates",
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
-                                                        color = BrandCrimson,
+                                                        text = notif.title,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = if (isUnread) FontWeight.Bold else FontWeight.Medium,
+                                                        color = if (isUnread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                                         maxLines = 1,
-                                                        softWrap = false,
-                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f, fill = false)
+                                                    )
+                                                    if (hasMultiple) {
+                                                        Spacer(modifier = Modifier.width(6.dp))
+                                                        Surface(
+                                                            shape = RoundedCornerShape(8.dp),
+                                                            color = BrandCrimson.copy(alpha = 0.12f)
+                                                        ) {
+                                                            Text(
+                                                                text = "${groupItems.size}",
+                                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
+                                                                color = BrandCrimson,
+                                                                maxLines = 1,
+                                                                softWrap = false,
+                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                Spacer(modifier = Modifier.height(2.dp))
+                                                Text(
+                                                    text = notif.message,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = if (isExpanded) Int.MAX_VALUE else 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            if (hasMultiple) {
+                                                IconButton(onClick = { isExpanded = !isExpanded }, modifier = Modifier.size(40.dp)) {
+                                                    Icon(
+                                                        if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                                        contentDescription = "Expand updates",
+                                                        tint = MaterialTheme.colorScheme.outline
                                                     )
                                                 }
                                             }
                                         }
-                                        Text(notif.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    if (hasMultiple) {
-                                        IconButton(onClick = { isExpanded = !isExpanded }) {
-                                            Icon(
-                                                if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                                contentDescription = "Expand updates",
-                                                tint = MaterialTheme.colorScheme.outline
-                                            )
-                                        }
-                                    } else {
-                                        IconButton(onClick = { deleteSingle(notif.id) }) {
-                                            Icon(Icons.Default.Close, contentDescription = "Delete", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(18.dp))
-                                        }
-                                    }
-                                }
 
-                                if (hasMultiple && isExpanded) {
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        groupItems.drop(1).forEach { subItem ->
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(Icons.Default.SubdirectoryArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(14.dp))
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(subItem.title, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
-                                                    Text(subItem.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                }
-                                                IconButton(onClick = { deleteSingle(subItem.id) }) {
-                                                    Icon(Icons.Default.Close, contentDescription = "Delete", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(14.dp))
+                                        if (hasMultiple && isExpanded) {
+                                            Spacer(modifier = Modifier.height(10.dp))
+                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                groupItems.drop(1).forEach { subItem ->
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Icon(Icons.Default.SubdirectoryArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(14.dp))
+                                                        Spacer(modifier = Modifier.width(6.dp))
+                                                        Column(modifier = Modifier.weight(1f)) {
+                                                            Text(subItem.title, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
+                                                            Text(subItem.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                        }
+                                                        IconButton(onClick = { dismissGroupWithUndo(listOf(subItem)) }, modifier = Modifier.size(32.dp)) {
+                                                            Icon(Icons.Default.Close, contentDescription = "Delete", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(14.dp))
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
