@@ -5,7 +5,10 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -110,9 +113,39 @@ fun LifeShareTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalIsDarkTheme provides darkTheme,
+        LocalIsAmoledTheme provides (amoledMode && darkTheme)
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            content = content
+        )
+    }
+}
+
+private val LocalIsDarkTheme = compositionLocalOf { false }
+private val LocalIsAmoledTheme = compositionLocalOf { false }
+
+@Composable
+fun heroBlushContainerColor(): Color {
+    val isDark = LocalIsDarkTheme.current
+    val isAmoled = LocalIsAmoledTheme.current
+    return when {
+        isAmoled && isDark -> HeroBlushAmoled
+        isDark -> HeroBlushDark
+        else -> HeroBlushLight
+    }
+}
+
+@Composable
+fun heroBlushBorderColor(): Color {
+    val isDark = LocalIsDarkTheme.current
+    val isAmoled = LocalIsAmoledTheme.current
+    return when {
+        isAmoled && isDark -> HeroBlushBorderAmoled
+        isDark -> HeroBlushBorderDark
+        else -> HeroBlushBorderLight
+    }
 }

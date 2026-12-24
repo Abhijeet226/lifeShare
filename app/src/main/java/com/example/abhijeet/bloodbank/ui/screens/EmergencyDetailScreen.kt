@@ -300,14 +300,14 @@ fun EmergencyDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(top = 6.dp, bottom = 36.dp)
             ) {
-                // Header Card
+                // Header Hero Card (Soft blush-pink spotlight on neutral canvas)
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                        colors = CardDefaults.cardColors(containerColor = heroBlushContainerColor()),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                        border = BorderStroke(0.5.dp, heroBlushBorderColor())
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Row(
@@ -522,9 +522,10 @@ fun EmergencyDetailScreen(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(22.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = if (isWithinGeofence) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+                                containerColor = if (isWithinGeofence) heroBlushContainerColor() else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
                             ),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+                            border = if (isWithinGeofence) BorderStroke(0.5.dp, heroBlushBorderColor()) else null,
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Column(
                                 modifier = Modifier.padding(20.dp).fillMaxWidth(),
