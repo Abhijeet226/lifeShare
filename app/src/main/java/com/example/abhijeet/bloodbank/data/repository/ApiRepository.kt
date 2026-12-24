@@ -74,7 +74,7 @@ class ApiRepository private constructor() {
         }
     }
 
-    private val gson: Gson = GsonBuilder().setLenient().create()
+    private val gson: Gson = GsonBuilder().setStrictness(Strictness.LENIENT).create()
 
     private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(25, TimeUnit.SECONDS)
