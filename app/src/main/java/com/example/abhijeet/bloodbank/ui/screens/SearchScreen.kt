@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -242,8 +243,13 @@ fun SearchScreen() {
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Donors List
-            if (isDonorsLoading) {
+            // Donors List with Pull-to-Refresh
+            androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                isRefreshing = isDonorsLoading && donors.isNotEmpty(),
+                onRefresh = { performDonorSearch() },
+                modifier = Modifier.fillMaxSize()
+            ) {
+            if (isDonorsLoading && donors.isEmpty()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -334,7 +340,10 @@ fun SearchScreen() {
                                     val metaParts = buildList {
                                         add(donor.location)
                                         if (donor.distanceKm > 0) {
-                                            add("${String.format("%.1f", donor.distanceKm)} km away")
+                                            add("${String.format("%.1f", donor.distanceKm)} km")
+                                        }
+                                        if (donor.totalDonations > 0) {
+                                            add("${donor.totalDonations} ${if (donor.totalDonations == 1) "donation" else "donations"}")
                                         }
                                     }
                                     Text(
@@ -363,6 +372,7 @@ fun SearchScreen() {
                         }
                     }
                 }
+            }
             }
         }
     }

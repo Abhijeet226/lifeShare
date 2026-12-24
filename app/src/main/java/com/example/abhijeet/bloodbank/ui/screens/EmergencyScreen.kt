@@ -301,7 +301,7 @@ fun EmergencyItemCard(
                     "Awaiting donors"
                 }
                 Text(
-                    text = "$unitLabel • $responseLabel",
+                    text = "$unitLabel • $responseLabel • ${request.relativeTimeLabel}",
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

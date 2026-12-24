@@ -77,6 +77,7 @@ fun ProfileScreen(
     var showHallOfFameSheet by remember { mutableStateOf(false) }
     var showBloodBanksDialog by remember { mutableStateOf(false) }
     var leaderboard by remember { mutableStateOf<List<LeaderboardDonor>>(emptyList()) }
+    var isRefreshing by remember { mutableStateOf(false) }
 
     // Calculate 90-day cooldown
     val (isUnderCooldown, daysRemaining, nextEligibleDateStr, cooldownProgress) = remember(user?.lastDonationDate) {
@@ -103,20 +104,28 @@ fun ProfileScreen(
         }
     }
 
+    fun refreshProfile() {
+        isRefreshing = true
+        coroutineScope.launch {
+            when (val res = apiRepo.getProfile()) {
+                is NetworkResult.Success -> {
+                    user = res.data
+                    dataManager.saveCurrentUser(res.data)
+                    isAvailable = if (isUnderCooldown) false else res.data.isAvailable
+                }
+                else -> {}
+            }
+            when (val leadRes = apiRepo.getLeaderboard()) {
+                is NetworkResult.Success -> leaderboard = leadRes.data
+                else -> {}
+            }
+            isRefreshing = false
+        }
+    }
+
     // Refresh profile and leaderboard from server
     LaunchedEffect(Unit) {
-        when (val res = apiRepo.getProfile()) {
-            is NetworkResult.Success -> {
-                user = res.data
-                dataManager.saveCurrentUser(res.data)
-                isAvailable = if (isUnderCooldown) false else res.data.isAvailable
-            }
-            else -> {}
-        }
-        when (val leadRes = apiRepo.getLeaderboard()) {
-            is NetworkResult.Success -> leaderboard = leadRes.data
-            else -> {}
-        }
+        refreshProfile()
     }
 
     LaunchedEffect(user?.id) {
@@ -168,10 +177,14 @@ fun ProfileScreen(
             }
         }
     ) { padding ->
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { refreshProfile() },
+            modifier = Modifier.fillMaxSize().padding(padding)
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(top = 2.dp, bottom = 24.dp),
@@ -639,8 +652,37 @@ fun ProfileScreen(
                 }
             }
 
-            // Quick Actions Menu (Gmail/Pixel Segmented Rows)
-            val menuItems = buildList<Triple<androidx.compose.ui.graphics.vector.ImageVector, Pair<String, String>, () -> Unit>> {
+            // Grouped Quick Actions Menu (ACCOUNT, DONATIONS, APP & SUPPORT)
+            @Composable
+            fun ProfileSection(label: String, items: List<Triple<androidx.compose.ui.graphics.vector.ImageVector, Pair<String, String>, () -> Unit>>) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        letterSpacing = 0.8.sp,
+                        modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 4.dp)
+                    )
+                    items.forEachIndexed { idx, (icon, texts, onClick) ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = segmentedListShape(idx, items.size),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shadowElevation = 0.dp
+                        ) {
+                            ProfileMenuRow(
+                                icon = icon,
+                                title = texts.first,
+                                subtitle = texts.second,
+                                onClick = onClick
+                            )
+                        }
+                    }
+                }
+            }
+
+            val accountItems = buildList<Triple<androidx.compose.ui.graphics.vector.ImageVector, Pair<String, String>, () -> Unit>> {
                 add(Triple(Icons.Default.Person, "Personal Information" to "Edit name, blood group, canonical city & phone", onNavigateToUpdateProfile))
                 if (user?.isAdmin == true) {
                     add(Triple(Icons.Default.AdminPanelSettings, "Admin Console" to "KPI metrics, user permissions & audit logs", onNavigateToAdmin))
@@ -648,30 +690,22 @@ fun ProfileScreen(
                 if (user?.isCoordinator == true || user?.isAdmin == true) {
                     add(Triple(Icons.Default.VerifiedUser, "Hospital Desk 2FA Verification" to "Scan donor passes & certify units at counter", onNavigateToCoordinator))
                 }
-                add(Triple(Icons.Default.History, "Donation History & Certificates" to "View tamper-proof certificates & QR receipts", onNavigateToHistory))
-                add(Triple(Icons.Default.LocalHospital, "Nearby Blood Banks & Centers" to "Explore verified blood banks & inventory across Odisha") { showBloodBanksDialog = true })
-                add(Triple(Icons.Default.Settings, "Settings & Privacy" to "Password, biometrics, live GPS & dynamic theme", onNavigateToSettings))
-                add(Triple(Icons.Default.Feedback, "Feedback & Suggestions" to "Help us improve voluntary blood reach", onNavigateToFeedback))
-                add(Triple(Icons.Default.Info, "About LifeShare" to "v${com.example.abhijeet.bloodbank.BuildConfig.VERSION_NAME} (Build ${com.example.abhijeet.bloodbank.BuildConfig.VERSION_CODE})", onNavigateToAbout))
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                menuItems.forEachIndexed { idx, (icon, texts, onClick) ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = segmentedListShape(idx, menuItems.size),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shadowElevation = 0.dp
-                    ) {
-                        ProfileMenuRow(
-                            icon = icon,
-                            title = texts.first,
-                            subtitle = texts.second,
-                            onClick = onClick
-                        )
-                    }
-                }
-            }
+            val donationItems = listOf(
+                Triple(Icons.Default.History, "Donation History & Certificates" to "View tamper-proof certificates & QR receipts", onNavigateToHistory),
+                Triple(Icons.Default.LocalHospital, "Nearby Blood Banks & Centers" to "Explore verified blood banks & inventory across Odisha") { showBloodBanksDialog = true }
+            )
+
+            val appItems = listOf(
+                Triple(Icons.Default.Settings, "Settings & Privacy" to "Password, biometrics, live GPS & dynamic theme", onNavigateToSettings),
+                Triple(Icons.Default.Feedback, "Feedback & Suggestions" to "Help us improve voluntary blood reach", onNavigateToFeedback),
+                Triple(Icons.Default.Info, "About LifeShare" to "v${com.example.abhijeet.bloodbank.BuildConfig.VERSION_NAME} (Build ${com.example.abhijeet.bloodbank.BuildConfig.VERSION_CODE})", onNavigateToAbout)
+            )
+
+            ProfileSection("ACCOUNT", accountItems)
+            ProfileSection("DONATIONS", donationItems)
+            ProfileSection("APP & SUPPORT", appItems)
 
             // Subtle destructive Sign Out
             TextButton(
@@ -688,6 +722,7 @@ fun ProfileScreen(
             }
 
             Spacer(modifier = Modifier.height(20.dp))
+        }
         }
 
         // Fullscreen / Zoomed QR Code Dialog (Wide, Flat QR Pass)

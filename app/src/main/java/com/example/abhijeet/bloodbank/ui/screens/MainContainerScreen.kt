@@ -45,6 +45,14 @@ fun MainContainerScreen(
     var selectedTab by rememberSaveable { mutableStateOf(BottomNavTab.Home) }
     var isBottomBarVisible by remember { mutableStateOf(true) }
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
+    var activeSosCount by remember { mutableIntStateOf(com.example.abhijeet.bloodbank.data.repository.ApiRepository.cachedPlatformStats?.activeEmergencies ?: 0) }
+
+    LaunchedEffect(selectedTab) {
+        when (val res = com.example.abhijeet.bloodbank.data.repository.ApiRepository.getInstance().getPlatformStats()) {
+            is com.example.abhijeet.bloodbank.data.model.NetworkResult.Success -> activeSosCount = res.data.activeEmergencies
+            else -> {}
+        }
+    }
 
     // 1. If on Search, SOS, or Profile tab, Back gesture returns to Home tab first
     BackHandler(enabled = selectedTab != BottomNavTab.Home) {
@@ -99,10 +107,28 @@ fun MainContainerScreen(
                                 }
                             },
                             icon = {
-                                Icon(
-                                    imageVector = getTabIcon(tab, isSelected),
-                                    contentDescription = tab.title
-                                )
+                                if (tab == BottomNavTab.Emergency && activeSosCount > 0) {
+                                    BadgedBox(
+                                        badge = {
+                                            Badge(
+                                                containerColor = BrandCrimson,
+                                                contentColor = androidx.compose.ui.graphics.Color.White
+                                            ) {
+                                                Text(if (activeSosCount > 99) "99+" else "$activeSosCount")
+                                            }
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = getTabIcon(tab, isSelected),
+                                            contentDescription = tab.title
+                                        )
+                                    }
+                                } else {
+                                    Icon(
+                                        imageVector = getTabIcon(tab, isSelected),
+                                        contentDescription = tab.title
+                                    )
+                                }
                             },
                             label = { Text(tab.title) },
                             alwaysShowLabel = true,

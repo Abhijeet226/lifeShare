@@ -32,6 +32,27 @@ data class EmergencyRequest(
 
     val isCritical: Boolean
         get() = urgency.equals("CRITICAL", ignoreCase = true) || urgency.equals("HIGH", ignoreCase = true)
+
+    val relativeTimeLabel: String
+        get() {
+            if (createdAt.isBlank()) return timeAgo.ifBlank { "Just now" }
+            return try {
+                val cleaned = createdAt.take(19)
+                val sdf = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US).apply {
+                    timeZone = java.util.TimeZone.getTimeZone("UTC")
+                }
+                val parsed = sdf.parse(cleaned) ?: return timeAgo.ifBlank { "Just now" }
+                val diffMin = ((System.currentTimeMillis() - parsed.time) / 60_000L).coerceAtLeast(0L)
+                when {
+                    diffMin < 1 -> "Just now"
+                    diffMin < 60 -> "${diffMin}m ago"
+                    diffMin < 1440 -> "${diffMin / 60}h ago"
+                    else -> "${diffMin / 1440}d ago"
+                }
+            } catch (_: Exception) {
+                timeAgo.ifBlank { "Just now" }
+            }
+        }
 }
 
 /**
