@@ -91,21 +91,75 @@ fun SearchScreen() {
     Scaffold(
         topBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.background,
                 modifier = Modifier.fillMaxWidth().statusBarsPadding()
             ) {
-                Row(
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .height(52.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shadowElevation = 0.dp
                 ) {
-                    Text(
-                        text = "Find Voluntary Donors",
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = cityQuery,
+                            onValueChange = {
+                                cityQuery = it
+                                performDonorSearch()
+                            },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                color = MaterialTheme.colorScheme.onSurface
+                            ),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                            modifier = Modifier.weight(1f),
+                            decorationBox = { innerTextField ->
+                                Box(contentAlignment = Alignment.CenterStart) {
+                                    if (cityQuery.isEmpty()) {
+                                        Text(
+                                            text = "Search donors by city or district",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    innerTextField()
+                                }
+                            }
+                        )
+                        if (cityQuery.isNotEmpty()) {
+                            IconButton(
+                                onClick = {
+                                    cityQuery = ""
+                                    performDonorSearch()
+                                },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Clear,
+                                    contentDescription = "Clear",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -115,33 +169,6 @@ fun SearchScreen() {
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Search Text Field
-            OutlinedTextField(
-                value = cityQuery,
-                onValueChange = {
-                    cityQuery = it
-                    performDonorSearch()
-                },
-                placeholder = { Text("Search by City or District in Odisha", fontSize = 12.sp) },
-                label = { Text("Search District in Odisha", fontSize = 12.sp) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
-                trailingIcon = {
-                    if (cityQuery.isNotEmpty()) {
-                        IconButton(onClick = {
-                            cityQuery = ""
-                            performDonorSearch()
-                        }) {
-                            Icon(Icons.Default.Clear, contentDescription = "Clear")
-                        }
-                    }
-                },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 2.dp, bottom = 4.dp),
-                shape = RoundedCornerShape(14.dp)
-            )
 
             // Blood Group Filter Chips
             LazyRow(
