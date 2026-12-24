@@ -29,6 +29,7 @@ const ChatMessage = require('../models/ChatMessage');
 const DeviceToken = require('../models/DeviceToken');
 const BloodCamp = require('../models/BloodCamp');
 const DonationHistory = require('../models/DonationHistory');
+const Hospital = require('../models/Hospital');
 const { handleUserLifecycleChange } = require('../services/userLifecycleService');
 
 const authRoutes = require('../routes/auth');
@@ -39,6 +40,7 @@ const adminRoutes = require('../routes/admin');
 const statsRoutes = require('../routes/stats');
 const campRoutes = require('../routes/camps');
 const chatRoutes = require('../routes/chat');
+const hospitalRoutes = require('../routes/hospitals');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'lifeshare_jwt_secret_key_2025';
 const TAG = `__e2e_${Date.now()}__`;
@@ -56,6 +58,7 @@ function buildApp() {
   app.use('/api/stats', statsRoutes);
   app.use('/api/camps', campRoutes);
   app.use('/api/chat', chatRoutes);
+  app.use('/api/hospitals', hospitalRoutes);
   app.get('/api/health', (req, res) => res.json({ success: true, status: 'UP' }));
   app.use((req, res) => res.status(404).json({ success: false, message: 'Not found' }));
   app.use((err, req, res, next) => {
@@ -131,6 +134,7 @@ async function test(name, fn) {
   const createdEmergencyIds = [];
   const createdCampIds = [];
   const createdDonationIds = [];
+  const createdHospitalIds = [];
 
   const requesterEmail = `${TAG}_req@e2e.local`;
   const donorEmail = `${TAG}_donor@e2e.local`;
@@ -495,10 +499,124 @@ async function test(name, fn) {
       assert.ok(okVerify.body.certificateId, 'Expected certificateId');
     });
 
+    // 13. Safe Hospital Edit, Impact Check, Archive, Restore & Delete Guards
+    await test('Hospital impact, edit + syncActiveEmergencies, 409 delete block, archive/restore & public filter', async () => {
+      const hosp = await Hospital.create({
+        name: `${TAG} Hospital`,
+        address: '123 Test Rd, Bhubaneswar',
+        phone: '9990005555',
+        location: { type: 'Point', coordinates: [85.8245, 20.2961] },
+        verified: true,
+        isVerified: true,
+        isActive: true
+      });
+      createdHospitalIds.push(hosp._id);
+
+      // RBAC: non-admin rejected from /impact
+      const nonAdminImp = await request(baseUrl, 'GET', `/api/admin/hospitals/${hosp._id}/impact`, { token: donorToken });
+      assert.strictEqual(nonAdminImp.status, 403);
+
+      // Empty hospital can be hard-deleted
+      const impEmpty = await request(baseUrl, 'GET', `/api/admin/hospitals/${hosp._id}/impact`, { token: adminToken });
+      assert.strictEqual(impEmpty.status, 200);
+      assert.strictEqual(impEmpty.body.impact.canHardDelete, true);
+
+      // Invalid hospital ID returns 400 (never 500)
+      const badHosp = await request(baseUrl, 'GET', '/api/admin/hospitals/bad-id/impact', { token: adminToken });
+      assert.strictEqual(badHosp.status, 400);
+
+      // Link an active emergency to this hospital
+      const emHosp = await EmergencyRequest.create({
+        requester: coordUser._id,
+        postedBy: coordUser.email,
+        patientName: `${TAG} Hospital Patient`,
+        bloodGroup: 'O+',
+        unitsRequired: 1,
+        hospitalId: hosp._id,
+        hospital: hosp.name,
+        hospitalAddress: hosp.address,
+        contactNumber: '9990004444',
+        urgency: 'URGENT',
+        status: 'SEARCHING'
+      });
+      createdEmergencyIds.push(emHosp._id);
+
+      // Impact check blocks hard delete
+      const impActive = await request(baseUrl, 'GET', `/api/admin/hospitals/${hosp._id}/impact`, { token: adminToken });
+      assert.strictEqual(impActive.body.impact.activeEmergencies, 1);
+      assert.strictEqual(impActive.body.impact.canHardDelete, false);
+
+      const hardDelBlocked = await request(baseUrl, 'DELETE', `/api/admin/hospitals/${hosp._id}`, { token: adminToken });
+      assert.strictEqual(hardDelBlocked.status, 409, `Expected 409 HOSPITAL_IN_USE, got ${hardDelBlocked.status}`);
+      assert.strictEqual(hardDelBlocked.body.code, 'HOSPITAL_IN_USE');
+
+      // Archive succeeds & hides from public GET /api/hospitals
+      const archRes = await request(baseUrl, 'DELETE', `/api/admin/hospitals/${hosp._id}?archive=true`, { token: adminToken });
+      assert.strictEqual(archRes.status, 200);
+      const pubAfterArch = await request(baseUrl, 'GET', '/api/hospitals');
+      assert.strictEqual(pubAfterArch.status, 200);
+      assert.ok(!pubAfterArch.body.hospitals.some(h => String(h._id || h.id) === String(hosp._id)), 'Archived hospital should be hidden');
+
+      // Edit with syncActiveEmergencies=true + restore isActive=true
+      const newName = `${TAG} Hospital Updated`;
+      const patchRes = await request(baseUrl, 'PATCH', `/api/admin/hospitals/${hosp._id}`, {
+        token: adminToken,
+        body: { name: newName, address: '456 New Rd', phone: '9990006666', isActive: true, syncActiveEmergencies: true }
+      });
+      assert.strictEqual(patchRes.status, 200);
+      const syncedEm = await EmergencyRequest.findById(emHosp._id);
+      assert.strictEqual(syncedEm.hospital, newName);
+
+      // Restored hospital reappears in public GET /api/hospitals
+      const pubAfterRestore = await request(baseUrl, 'GET', '/api/hospitals');
+      assert.ok(pubAfterRestore.body.hospitals.some(h => String(h._id || h.id) === String(hosp._id)), 'Restored hospital should be visible');
+
+      // Mark emergency completed -> hard delete still blocked by HOSPITAL_HAS_HISTORY
+      await EmergencyRequest.findByIdAndUpdate(emHosp._id, { status: 'COMPLETED', isFulfilled: true });
+      const histBlock = await request(baseUrl, 'DELETE', `/api/admin/hospitals/${hosp._id}`, { token: adminToken });
+      assert.strictEqual(histBlock.status, 409, `Expected 409 HOSPITAL_HAS_HISTORY, got ${histBlock.status}`);
+      assert.strictEqual(histBlock.body.code, 'HOSPITAL_HAS_HISTORY');
+    });
+
+    // 14. Orphaned Emergency & Invalid ID Exception Resilience
+    await test('Orphaned emergency (requester: null) is excluded from /list and returns 410 on /:id', async () => {
+      const orphanEm = await EmergencyRequest.create({
+        requester: null,
+        postedBy: '',
+        patientName: `${TAG} Orphan`,
+        bloodGroup: 'A+',
+        unitsRequired: 1,
+        hospital: 'Capital Hospital',
+        contactNumber: '9990007777',
+        urgency: 'URGENT',
+        status: 'SEARCHING'
+      });
+      createdEmergencyIds.push(orphanEm._id);
+
+      const listRes = await request(baseUrl, 'GET', '/api/emergencies/list');
+      assert.ok(!listRes.body.requests.some(e => e._id === String(orphanEm._id)), 'Orphaned emergency leaked into /list');
+
+      const detRes = await request(baseUrl, 'GET', `/api/emergencies/${orphanEm._id}`);
+      assert.strictEqual(detRes.status, 410);
+      assert.strictEqual(detRes.body.code, 'POST_UNAVAILABLE');
+    });
+
+    await test('Invalid ObjectIds across endpoints return 400 (zero 500 crashes)', async () => {
+      const r1 = await request(baseUrl, 'GET', '/api/emergencies/invalid-id/tracking', { token: donorToken });
+      assert.strictEqual(r1.status, 400);
+      const r2 = await request(baseUrl, 'DELETE', '/api/notifications/invalid-id', { token: donorToken });
+      assert.strictEqual(r2.status, 400);
+      const r3 = await request(baseUrl, 'POST', '/api/emergencies/invalid-id/respond', { token: donorToken, body: { action: 'ACCEPTED' } });
+      assert.strictEqual(r3.status, 400);
+    });
+
   } finally {
     // STRICT CLEANUP — leave zero __e2e_ test artifacts behind
     if (createdDonationIds.length > 0) {
       await DonationHistory.deleteMany({ _id: { $in: createdDonationIds } });
+    }
+    if (createdHospitalIds.length > 0) {
+      await Hospital.deleteMany({ _id: { $in: createdHospitalIds } });
     }
     if (createdCampIds.length > 0) {
       await BloodCamp.deleteMany({ _id: { $in: createdCampIds } });
