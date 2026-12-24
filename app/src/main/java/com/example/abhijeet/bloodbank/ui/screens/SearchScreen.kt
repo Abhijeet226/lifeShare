@@ -201,28 +201,42 @@ fun SearchScreen() {
                 }
             }
 
-            // Radius Filter Chips
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Single-row Distance Radius Segmented Control
+            val radiusOptions = listOf(
+                5 to "5 km",
+                10 to "10 km",
+                25 to "25 km",
+                50 to "50 km",
+                null to "All"
+            )
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
             ) {
-                val radiusOptions = listOf(
-                    5 to "Within 5 km",
-                    10 to "Within 10 km",
-                    25 to "Within 25 km",
-                    50 to "Within 50 km",
-                    null to "All Odisha"
-                )
-                items(radiusOptions) { (rad, label) ->
-                    FilterChip(
+                radiusOptions.forEachIndexed { index, (rad, label) ->
+                    SegmentedButton(
                         selected = selectedRadiusKm == rad,
                         onClick = { selectedRadiusKm = rad },
-                        label = { Text(label, fontSize = 12.sp) },
-                        leadingIcon = {
-                            if (rad != null) Icon(Icons.Default.NearMe, contentDescription = null, modifier = Modifier.size(14.dp))
-                        }
-                    )
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = radiusOptions.size),
+                        icon = {},
+                        colors = SegmentedButtonDefaults.colors(
+                            activeContainerColor = heroBlushContainerColor(),
+                            activeContentColor = BrandCrimson,
+                            activeBorderColor = heroBlushBorderColor(),
+                            inactiveContainerColor = Color.Transparent,
+                            inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                        )
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 12.sp,
+                            fontWeight = if (selectedRadiusKm == rad) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
             }
 

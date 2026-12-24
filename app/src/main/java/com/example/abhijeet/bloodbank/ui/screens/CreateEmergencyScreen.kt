@@ -492,172 +492,36 @@ fun CreateEmergencyScreen(
             Spacer(modifier = Modifier.height(32.dp))
         }
 
-        // Verified Hospital Picker Dialog (Wide M3 layout)
+        // Verified Hospital Picker Sheet (Shared ModalBottomSheet)
         if (showHospitalDialog) {
-            Dialog(
-                onDismissRequest = { showHospitalDialog = false },
-                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-            ) {
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Text("Select Verified Hospital", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        OutlinedTextField(
-                            value = hospitalSearchQuery,
-                            onValueChange = { hospitalSearchQuery = it },
-                            placeholder = { Text("Search hospital or city...") },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            singleLine = true
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        val filtered = verifiedHospitals.filter {
-                            it.name.contains(hospitalSearchQuery, ignoreCase = true) ||
-                            it.city.contains(hospitalSearchQuery, ignoreCase = true) ||
-                            it.address.contains(hospitalSearchQuery, ignoreCase = true)
-                        }
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 360.dp)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            if (filtered.isEmpty()) {
-                                Text(
-                                    text = "No matching hospitals found.",
-                                    modifier = Modifier.padding(16.dp),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            filtered.forEach { h ->
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .clickable {
-                                            selectedHospital = h
-                                            hospitalAddress = h.address
-                                            if (h.city.isNotBlank()) {
-                                                selectedCity = h.city
-                                                isCityLocked = true
-                                                if (h.cityId != null) {
-                                                    selectedCityId = h.cityId
-                                                } else {
-                                                    selectedCityId = canonicalCities.find { it.name.equals(h.city, ignoreCase = true) }?.id
-                                                }
-                                            }
-                                            showHospitalDialog = false
-                                        },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(Icons.Default.LocalHospital, contentDescription = null, tint = BrandCrimson)
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(h.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                                            Text("${h.address} • ${h.city}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-                        TextButton(
-                            onClick = { showHospitalDialog = false },
-                            modifier = Modifier.align(Alignment.End)
-                        ) {
-                            Text("Close")
-                        }
+            com.example.abhijeet.bloodbank.ui.components.HospitalPickerBottomSheet(
+                hospitals = verifiedHospitals,
+                selectedHospitalId = selectedHospital?.id,
+                onSelect = { h ->
+                    selectedHospital = h
+                    hospitalAddress = h.address
+                    if (h.city.isNotBlank()) {
+                        selectedCity = h.city
+                        isCityLocked = true
+                        selectedCityId = h.cityId
+                            ?: canonicalCities.find { it.name.equals(h.city, ignoreCase = true) }?.id
                     }
-                }
-            }
+                },
+                onDismiss = { showHospitalDialog = false }
+            )
         }
 
-        // Canonical City Picker Dialog (Wide M3 layout)
+        // Canonical City Picker Sheet (Shared ModalBottomSheet)
         if (showCityDialog) {
-            Dialog(
-                onDismissRequest = { showCityDialog = false },
-                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-            ) {
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Text("Select District / City", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                        Text("Choose patient's district in Odisha", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 360.dp)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            canonicalCities.forEach { c ->
-                                val isSelected = selectedCity.equals(c.name, ignoreCase = true)
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .clickable {
-                                            selectedCity = c.name
-                                            selectedCityId = c.id
-                                            showCityDialog = false
-                                        },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = if (isSelected) MaterialTheme.colorScheme.primary else BrandCrimson, modifier = Modifier.size(20.dp))
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Text(
-                                            text = c.name,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        if (isSelected) {
-                                            Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-                        TextButton(
-                            onClick = { showCityDialog = false },
-                            modifier = Modifier.align(Alignment.End)
-                        ) {
-                            Text("Cancel")
-                        }
-                    }
-                }
-            }
+            com.example.abhijeet.bloodbank.ui.components.CityPickerBottomSheet(
+                cities = canonicalCities,
+                selectedCityName = selectedCity,
+                onSelect = { c ->
+                    selectedCity = c.name
+                    selectedCityId = c.id
+                },
+                onDismiss = { showCityDialog = false }
+            )
         }
     }
 }

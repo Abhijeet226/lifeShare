@@ -326,71 +326,17 @@ fun UpdateProfileScreen(
             }
         }
 
-        // City Picker Dialog (Wide M3 layout)
+        // City Picker Sheet (Shared ModalBottomSheet)
         if (showCityDialog) {
-            Dialog(
-                onDismissRequest = { showCityDialog = false },
-                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-            ) {
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Text(
-                            text = "Select Odisha District / City",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 380.dp)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            canonicalCities.forEach { c ->
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            city = c.name
-                                            selectedCityId = c.id
-                                            showCityDialog = false
-                                        },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (city.equals(c.name, ignoreCase = true)) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(20.dp))
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Text(
-                                            text = c.name,
-                                            fontWeight = if (city.equals(c.name, ignoreCase = true)) FontWeight.Bold else FontWeight.Medium,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-                        TextButton(
-                            onClick = { showCityDialog = false },
-                            modifier = Modifier.align(Alignment.End)
-                        ) {
-                            Text("Cancel")
-                        }
-                    }
-                }
-            }
+            com.example.abhijeet.bloodbank.ui.components.CityPickerBottomSheet(
+                cities = canonicalCities,
+                selectedCityName = city,
+                onSelect = { c ->
+                    city = c.name
+                    selectedCityId = c.id
+                },
+                onDismiss = { showCityDialog = false }
+            )
         }
     }
 }
