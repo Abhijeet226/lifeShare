@@ -20,9 +20,13 @@ import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.*
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +39,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
+import com.example.abhijeet.bloodbank.data.repository.BiometricHelper
 import com.example.abhijeet.bloodbank.data.repository.DataManager
 import com.example.abhijeet.bloodbank.ui.navigation.LifeShareNavHost
 import com.example.abhijeet.bloodbank.ui.navigation.Screen
@@ -76,6 +81,23 @@ class MainActivity : FragmentActivity() {
             val isOnline by isNetworkAvailableState
             val navController = rememberNavController()
             activeNavController = navController
+
+            // Biometric App Lock Gate (cold launch when logged in & enabled)
+            var isAppUnlocked by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) {
+                dataManager.awaitInitialized()
+                val shouldLock = dataManager.isLoggedIn &&
+                    dataManager.isBiometricEnabled &&
+                    BiometricHelper.isBiometricAvailable(this@MainActivity)
+                if (shouldLock) {
+                    isAppUnlocked = false
+                    BiometricHelper.authenticate(
+                        activity = this@MainActivity,
+                        onSuccess = { isAppUnlocked = true },
+                        onError = { /* Stay locked; user can tap Unlock */ }
+                    )
+                }
+            }
 
             // Request Core Runtime Permissions (Location & Notifications on startup)
             val permissionsLauncher = rememberLauncherForActivityResult(
@@ -147,7 +169,63 @@ class MainActivity : FragmentActivity() {
                     }
 
                     Box(modifier = Modifier.weight(1f)) {
-                        LifeShareNavHost(navController = navController)
+                        if (isAppUnlocked) {
+                            LifeShareNavHost(navController = navController)
+                        } else {
+                            Surface(
+                                color = MaterialTheme.colorScheme.background,
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(32.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = BrandCrimson.copy(alpha = 0.12f),
+                                        modifier = Modifier.size(72.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Outlined.Lock,
+                                                contentDescription = null,
+                                                tint = BrandCrimson,
+                                                modifier = Modifier.size(34.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(18.dp))
+                                    Text(
+                                        text = "LifeShare is locked",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = "Use your fingerprint, face, or screen lock to continue.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.height(24.dp))
+                                    Button(
+                                        onClick = {
+                                            BiometricHelper.authenticate(
+                                                activity = this@MainActivity,
+                                                onSuccess = { isAppUnlocked = true },
+                                                onError = {}
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
+                                        modifier = Modifier.height(48.dp)
+                                    ) {
+                                        Text("Unlock", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 20.dp))
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
