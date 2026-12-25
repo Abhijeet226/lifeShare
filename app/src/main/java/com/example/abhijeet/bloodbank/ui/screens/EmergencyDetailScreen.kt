@@ -440,7 +440,7 @@ fun EmergencyDetailScreen(
                                 }
                             }
                             IconButton(onClick = { shareEmergencySos(em) }, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.Default.Share, contentDescription = "Share SOS", tint = BrandCrimson)
+                                Icon(Icons.Default.Share, contentDescription = "Share SOS", tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -479,11 +479,11 @@ fun EmergencyDetailScreen(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = BrandCrimson.copy(alpha = 0.12f),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                             modifier = Modifier.size(64.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.EventBusy, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(32.dp))
+                                Icon(Icons.Outlined.EventBusy, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
                             }
                         }
                         Text(
@@ -555,7 +555,7 @@ fun EmergencyDetailScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.LocalHospital, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(15.dp))
+                                        Icon(Icons.Default.LocalHospital, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
                                             text = emergency.hospital.ifBlank { "Hospital" },
@@ -581,7 +581,7 @@ fun EmergencyDetailScreen(
 
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = BrandCrimson
+                                    color = MaterialTheme.colorScheme.primary
                                 ) {
                                     Text(
                                         text = emergency.bloodGroup,
@@ -604,13 +604,13 @@ fun EmergencyDetailScreen(
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = if (emergency.isCritical) BrandCrimson.copy(alpha = 0.16f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                    color = if (emergency.isCritical) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                                 ) {
                                     Text(
                                         text = emergency.urgency,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = if (emergency.isCritical) BrandCrimson else MaterialTheme.colorScheme.primary
+                                        color = if (emergency.isCritical) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
                                     )
                                 }
 
@@ -647,14 +647,14 @@ fun EmergencyDetailScreen(
                                 Text(
                                     text = "${(progress * 100).toInt()}%",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = if (fldUnits >= reqUnits) StatusAvailable else BrandCrimson
+                                    color = if (fldUnits >= reqUnits) StatusAvailable else MaterialTheme.colorScheme.primary
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             LinearProgressIndicator(
                                 progress = { progress },
                                 modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                                color = if (fldUnits >= reqUnits) StatusAvailable else BrandCrimson,
+                                color = if (fldUnits >= reqUnits) StatusAvailable else MaterialTheme.colorScheme.primary,
                                 trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             )
 
@@ -739,7 +739,7 @@ fun EmergencyDetailScreen(
                                     // Centered hospital pin
                                     Surface(
                                         shape = CircleShape,
-                                        color = BrandCrimson,
+                                        color = MaterialTheme.colorScheme.primary,
                                         border = BorderStroke(2.dp, Color.White),
                                         shadowElevation = 3.dp,
                                         modifier = Modifier.size(30.dp).align(Alignment.Center)
@@ -846,7 +846,7 @@ fun EmergencyDetailScreen(
                                     Icon(
                                         if (isWithinGeofence) Icons.Default.VerifiedUser else Icons.Default.Lock,
                                         contentDescription = null,
-                                        tint = if (isWithinGeofence) StatusAvailable else BrandCrimson,
+                                        tint = if (isWithinGeofence) StatusAvailable else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -854,7 +854,7 @@ fun EmergencyDetailScreen(
                                         text = if (isWithinGeofence) "HOSPITAL DESK 2FA PASS (GEOFENCE VERIFIED)" else "HOSPITAL DESK 2FA PASS LOCKED",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = if (isWithinGeofence) MaterialTheme.colorScheme.onPrimaryContainer else BrandCrimson,
+                                        color = if (isWithinGeofence) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
                                         letterSpacing = 1.2.sp
                                     )
                                 }
@@ -891,7 +891,7 @@ fun EmergencyDetailScreen(
                                             text = journey?.handshakeCode.orEmpty(),
                                             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                                             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold),
-                                            color = BrandCrimson,
+                                            color = MaterialTheme.colorScheme.primary,
                                             letterSpacing = 8.sp,
                                             maxLines = 1,
                                             softWrap = false
@@ -909,11 +909,11 @@ fun EmergencyDetailScreen(
                                     // Outside Geofence Protection View
                                     Surface(
                                         shape = CircleShape,
-                                        color = BrandCrimson.copy(alpha = 0.15f),
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                                         modifier = Modifier.size(54.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Default.LocationOff, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(28.dp))
+                                            Icon(Icons.Default.LocationOff, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
                                         }
                                     }
 
@@ -922,7 +922,7 @@ fun EmergencyDetailScreen(
                                         text = "Arrival Geofence Protection",
                                         fontWeight = FontWeight.Bold,
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = BrandCrimson
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
@@ -976,7 +976,7 @@ fun EmergencyDetailScreen(
                             JourneyState.DONATED, JourneyState.COMPLETED -> "Doctor verified & certificate issued. Thank you for saving a life."
                             else -> "Follow the steps below to coordinate smoothly."
                         }
-                        val barActiveColor = if (isCertified) StatusAvailable else BrandCrimson
+                        val barActiveColor = if (isCertified) StatusAvailable else MaterialTheme.colorScheme.primary
 
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
@@ -1190,7 +1190,7 @@ fun EmergencyDetailScreen(
                                     Text(
                                         text = "${donors.size} Active",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = BrandCrimson,
+                                        color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.Bold
                                     )
                                     FilledTonalButton(
@@ -1241,7 +1241,7 @@ fun EmergencyDetailScreen(
                                             ) {
                                                 Surface(
                                                     shape = RoundedCornerShape(10.dp),
-                                                    color = BrandCrimson,
+                                                    color = MaterialTheme.colorScheme.primary,
                                                     modifier = Modifier.size(38.dp)
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
@@ -1358,7 +1358,7 @@ fun JourneyStepRow(
             shape = CircleShape,
             color = when {
                 isCompleted -> StatusAvailable
-                isActive -> BrandCrimson
+                isActive -> MaterialTheme.colorScheme.primary
                 else -> MaterialTheme.colorScheme.outlineVariant
             }
         ) {
@@ -1375,7 +1375,7 @@ fun JourneyStepRow(
             Text(
                 text = title,
                 fontWeight = if (isActive || isCompleted) FontWeight.Bold else FontWeight.Normal,
-                color = if (isActive) BrandCrimson else MaterialTheme.colorScheme.onSurface
+                color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = subtitle,

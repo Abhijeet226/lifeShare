@@ -397,7 +397,7 @@ fun AdminDashboardScreen(
     ) { padding ->
         if (isLoading) {
             Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = BrandCrimson)
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
         } else {
             when (selectedTabIndex) {
@@ -496,13 +496,13 @@ fun AdminDashboardScreen(
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Icon(Icons.Default.Emergency, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Default.Emergency, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                                 Spacer(modifier = Modifier.width(6.dp))
                                                 Text(
                                                     text = "${stats.activeEmergencies} Active SOS",
                                                     style = MaterialTheme.typography.labelLarge,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = BrandCrimson,
+                                                    color = MaterialTheme.colorScheme.primary,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
@@ -557,7 +557,7 @@ fun AdminDashboardScreen(
                                     value = "${stats.hospitals}",
                                     subtitle = "Verified Centers",
                                     icon = Icons.Default.LocalHospital,
-                                    tint = BrandCrimson
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -570,7 +570,7 @@ fun AdminDashboardScreen(
                                     value = "${stats.activeEmergencies}",
                                     subtitle = "In Transit / Arrived",
                                     icon = Icons.Default.Emergency,
-                                    tint = BrandCrimsonDark
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
                                 AdminKpiCard(
                                     modifier = Modifier.weight(1f),
@@ -607,7 +607,7 @@ fun AdminDashboardScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text("Average Response Time", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("~${stats.avgResponseMinutes} mins", fontWeight = FontWeight.Bold, color = BrandCrimson)
+                                        Text("~${stats.avgResponseMinutes} mins", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                     }
                                 }
                             }
@@ -680,7 +680,7 @@ fun AdminDashboardScreen(
                                     "FULFILLED", "COMPLETED" -> StatusAvailable
                                     "ACCEPTED", "RESPONDED" -> MaterialTheme.colorScheme.primary
                                     "CANCELLED" -> MaterialTheme.colorScheme.error
-                                    else -> BrandCrimson
+                                    else -> MaterialTheme.colorScheme.primary
                                 }
                                 val dismissState = rememberSwipeToDismissBoxState(
                                     positionalThreshold = { it * 0.35f },
@@ -780,7 +780,7 @@ fun AdminDashboardScreen(
                                             ) {
                                                 Surface(
                                                     shape = RoundedCornerShape(8.dp),
-                                                    color = BrandCrimson,
+                                                    color = MaterialTheme.colorScheme.primary,
                                                     modifier = Modifier.size(36.dp)
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {

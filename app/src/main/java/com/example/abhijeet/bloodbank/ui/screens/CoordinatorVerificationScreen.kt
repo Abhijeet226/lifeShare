@@ -221,7 +221,7 @@ fun CoordinatorVerificationScreen(
                             }
                             qrScanLauncher.launch(options)
                         }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", tint = BrandCrimson)
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", tint = MaterialTheme.colorScheme.primary)
                         }
                         IconButton(onClick = { loadPending() }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Default.Refresh, contentDescription = "Refresh")
@@ -282,13 +282,13 @@ fun CoordinatorVerificationScreen(
                             }
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (pendingList.isNotEmpty()) BrandCrimsonContainer else MaterialTheme.colorScheme.surfaceVariant
+                                color = if (pendingList.isNotEmpty()) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Text(
                                     text = "${pendingList.size} Pending",
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = if (pendingList.isNotEmpty()) BrandCrimson else MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (pendingList.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -379,7 +379,7 @@ fun CoordinatorVerificationScreen(
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = BrandCrimson,
+                                            color = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(38.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
@@ -467,7 +467,7 @@ fun CoordinatorVerificationScreen(
                     }
                 } else if (isLoading && pendingList.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = BrandCrimson)
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     }
                 } else if (pendingList.isEmpty()) {
                     Box(
@@ -556,7 +556,7 @@ fun CoordinatorVerificationScreen(
                             Icon(Icons.Default.SearchOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(48.dp))
                             Text("No donors match '$searchQuery'", fontWeight = FontWeight.SemiBold)
                             TextButton(onClick = { searchQuery = "" }) {
-                                Text("Clear Search", color = BrandCrimson)
+                                Text("Clear Search", color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -640,7 +640,7 @@ fun CoordinatorVerificationScreen(
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = BrandCrimson,
+                                        color = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(38.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -672,7 +672,7 @@ fun CoordinatorVerificationScreen(
                                 val hasPin = item.safeHandshakeCode.isNotBlank()
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = if (hasPin) BrandCrimson else MaterialTheme.colorScheme.primaryContainer
+                                    color = if (hasPin) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
                                 ) {
                                     Text(
                                         text = if (hasPin) "PIN: ${item.safeHandshakeCode}" else "DESK PASS",

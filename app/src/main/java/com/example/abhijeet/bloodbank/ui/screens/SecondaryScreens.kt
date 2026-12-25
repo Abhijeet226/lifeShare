@@ -527,7 +527,7 @@ fun NotificationCenterScreen(
                                                 color = if (isSelected) {
                                                     MaterialTheme.colorScheme.primary
                                                 } else when (notif.channel) {
-                                                    "EMERGENCY" -> BrandCrimson.copy(alpha = 0.14f)
+                                                    "EMERGENCY" -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                                                     "CERTIFICATES" -> StatusAvailable.copy(alpha = 0.14f)
                                                     else -> MaterialTheme.colorScheme.primaryContainer
                                                 }
@@ -545,7 +545,7 @@ fun NotificationCenterScreen(
                                                             },
                                                             contentDescription = null,
                                                             tint = when (notif.channel) {
-                                                                "EMERGENCY" -> BrandCrimson
+                                                                "EMERGENCY" -> MaterialTheme.colorScheme.primary
                                                                 "CERTIFICATES" -> StatusAvailable
                                                                 else -> MaterialTheme.colorScheme.primary
                                                             },
@@ -560,7 +560,7 @@ fun NotificationCenterScreen(
                                                     if (isUnread) {
                                                         Surface(
                                                             shape = CircleShape,
-                                                            color = if (notif.channel == "EMERGENCY") BrandCrimson else MaterialTheme.colorScheme.primary,
+                                                            color = if (notif.channel == "EMERGENCY") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary,
                                                             modifier = Modifier.size(7.dp)
                                                         ) {}
                                                         Spacer(modifier = Modifier.width(6.dp))
@@ -578,12 +578,12 @@ fun NotificationCenterScreen(
                                                         Spacer(modifier = Modifier.width(6.dp))
                                                         Surface(
                                                             shape = RoundedCornerShape(8.dp),
-                                                            color = BrandCrimson.copy(alpha = 0.12f)
+                                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                                                         ) {
                                                             Text(
                                                                 text = "${groupItems.size}",
                                                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
-                                                                color = BrandCrimson,
+                                                                color = MaterialTheme.colorScheme.primary,
                                                                 maxLines = 1,
                                                                 softWrap = false,
                                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
@@ -717,7 +717,7 @@ fun SettingScreen(
     @Composable
     fun SettingsIconBadge(
         icon: androidx.compose.ui.graphics.vector.ImageVector,
-        tint: Color = BrandCrimson,
+        tint: Color = MaterialTheme.colorScheme.primary,
         container: Color = tint.copy(alpha = 0.12f)
     ) {
         Surface(
@@ -780,7 +780,7 @@ fun SettingScreen(
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        SettingsIconBadge(Icons.Default.LockReset, tint = BrandCrimson)
+                        SettingsIconBadge(Icons.Default.LockReset, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Change Password & Credentials", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
@@ -797,7 +797,7 @@ fun SettingScreen(
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        SettingsIconBadge(Icons.Default.Fingerprint, tint = BrandCrimson)
+                        SettingsIconBadge(Icons.Default.Fingerprint, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Biometric Authentication", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
@@ -1079,7 +1079,7 @@ fun SettingScreen(
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        SettingsIconBadge(Icons.Default.BugReport, tint = BrandCrimson)
+                        SettingsIconBadge(Icons.Default.BugReport, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Export Diagnostic Report", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
@@ -1271,7 +1271,7 @@ fun SettingScreen(
         if (showClearCacheDialog) {
             AlertDialog(
                 onDismissRequest = { showClearCacheDialog = false },
-                icon = { Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = BrandCrimson) },
+                icon = { Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                 title = { Text("Clear Offline Cache?", fontWeight = FontWeight.Bold) },
                 text = {
                     Text("This removes locally cached emergencies, blood banks, camps, cities, and dashboard stats. Fresh data will reload on your next network refresh.")
@@ -1362,7 +1362,7 @@ fun SettingScreen(
         if (showGpsEnableDialog) {
             AlertDialog(
                 onDismissRequest = { showGpsEnableDialog = false },
-                icon = { Icon(Icons.Default.LocationOff, contentDescription = null, tint = BrandCrimson) },
+                icon = { Icon(Icons.Default.LocationOff, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                 title = { Text("Turn On Device Location", fontWeight = FontWeight.Bold) },
                 text = {
                     Text("To share live GPS coordinates with emergency responders and nearby hospital centers, please enable Location services in Android Settings.")
@@ -1416,7 +1416,7 @@ private fun SecondaryRowDivider() {
 @Composable
 private fun SecondaryIconBadge(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    tint: Color = BrandCrimson,
+    tint: Color = MaterialTheme.colorScheme.primary,
     container: Color = tint.copy(alpha = 0.12f)
 ) {
     Surface(
@@ -1633,11 +1633,11 @@ fun FeedbackScreen(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = BrandCrimson.copy(alpha = 0.14f),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                     modifier = Modifier.size(64.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.SupportAgent, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(32.dp))
+                        Icon(Icons.Default.SupportAgent, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
@@ -1829,7 +1829,7 @@ fun AboutScreen(
                 Column {
                     AboutInfoRow(
                         icon = Icons.Default.Code,
-                        tint = BrandCrimson,
+                        tint = MaterialTheme.colorScheme.primary,
                         label = "UI & Language",
                         value = "100% Kotlin • Jetpack Compose & Material 3"
                     )
@@ -1891,7 +1891,7 @@ fun AboutScreen(
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        SecondaryIconBadge(Icons.Default.Email, tint = BrandCrimson)
+                        SecondaryIconBadge(Icons.Default.Email, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Contact Support", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)

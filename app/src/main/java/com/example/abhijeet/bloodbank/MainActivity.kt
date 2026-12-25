@@ -43,7 +43,6 @@ import com.example.abhijeet.bloodbank.data.repository.BiometricHelper
 import com.example.abhijeet.bloodbank.data.repository.DataManager
 import com.example.abhijeet.bloodbank.ui.navigation.LifeShareNavHost
 import com.example.abhijeet.bloodbank.ui.navigation.Screen
-import com.example.abhijeet.bloodbank.ui.theme.BrandCrimson
 import com.example.abhijeet.bloodbank.ui.theme.LifeShareTheme
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.launch
@@ -146,7 +145,7 @@ class MainActivity : FragmentActivity() {
                         exit = shrinkVertically() + fadeOut()
                     ) {
                         Surface(
-                            color = BrandCrimson,
+                            color = MaterialTheme.colorScheme.primary,
                             contentColor = Color.White,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -183,14 +182,14 @@ class MainActivity : FragmentActivity() {
                                 ) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = BrandCrimson.copy(alpha = 0.12f),
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                                         modifier = Modifier.size(72.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 Icons.Outlined.Lock,
                                                 contentDescription = null,
-                                                tint = BrandCrimson,
+                                                tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(34.dp)
                                             )
                                         }
@@ -218,7 +217,7 @@ class MainActivity : FragmentActivity() {
                                             )
                                         },
                                         shape = RoundedCornerShape(14.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                         modifier = Modifier.height(48.dp)
                                     ) {
                                         Text("Unlock", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 20.dp))

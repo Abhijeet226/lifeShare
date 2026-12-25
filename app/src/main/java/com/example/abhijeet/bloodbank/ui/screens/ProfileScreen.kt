@@ -236,7 +236,7 @@ fun ProfileScreen(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.LocationOn, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(15.dp))
+                                Icon(Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "${user?.location ?: "Bhubaneswar"}, Odisha",
@@ -250,7 +250,7 @@ fun ProfileScreen(
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = BrandCrimson,
+                            color = MaterialTheme.colorScheme.primary,
                             shadowElevation = 0.dp
                         ) {
                             Text(
@@ -537,7 +537,7 @@ fun ProfileScreen(
                         donations >= 5 -> TierGold
                         donations >= 2 -> TierSilverMuted
                         donations >= 1 -> TierBronze
-                        else -> BrandCrimson
+                        else -> MaterialTheme.colorScheme.primary
                     }
                     val nextTarget = when {
                         donations >= 10 -> 10
@@ -602,7 +602,7 @@ fun ProfileScreen(
                             icon = Icons.Default.WaterDrop,
                             title = "First Drop",
                             isUnlocked = donations >= 1,
-                            accentColor = BrandCrimson,
+                            accentColor = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.weight(1f)
                         )
                         BadgeItem(
@@ -803,7 +803,7 @@ fun ProfileScreen(
                                 Text(
                                     text = "Blood Group: ${user?.bloodGroup ?: "O+"} • ${user?.location ?: "Odisha"}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = BrandCrimson,
+                                    color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
@@ -979,7 +979,7 @@ fun BloodBanksDirectoryDialog(onDismiss: () -> Unit) {
                     modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.LocalHospital, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.LocalHospital, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                     }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
@@ -1063,7 +1063,7 @@ fun BloodBanksDirectoryDialog(onDismiss: () -> Unit) {
 
             if (isLoading) {
                 Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = BrandCrimson)
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
             } else if (bloodBanks.isEmpty()) {
                 Surface(
@@ -1151,7 +1151,7 @@ fun BloodBanksDirectoryDialog(onDismiss: () -> Unit) {
                                             },
                                             modifier = Modifier.size(40.dp)
                                         ) {
-                                            Icon(Icons.Default.Directions, contentDescription = "Navigate", tint = BrandCrimson, modifier = Modifier.size(20.dp))
+                                            Icon(Icons.Default.Directions, contentDescription = "Navigate", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                                         }
                                     }
                                 }
@@ -1172,13 +1172,13 @@ fun BloodBanksDirectoryDialog(onDismiss: () -> Unit) {
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Icon(Icons.Default.WaterDrop, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(13.dp))
+                                            Icon(Icons.Default.WaterDrop, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp))
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text(
                                                 text = "${bank.availableUnits} Units Available",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = BrandCrimson
+                                                color = MaterialTheme.colorScheme.primary
                                             )
                                         }
                                     }

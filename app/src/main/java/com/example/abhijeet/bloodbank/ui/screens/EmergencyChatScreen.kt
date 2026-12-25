@@ -319,13 +319,13 @@ fun EmergencyChatScreen(
                             Text(
                                 text = if (isOffline) "⚠️ Offline (Queued)" else "Live coordination",
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                color = if (isOffline) BrandCrimson else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (isOffline) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
                             )
                         }
                     }
                     IconButton(onClick = { onNavigateToTracking(emergencyId) }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.Map, contentDescription = "Map Tracking", tint = BrandCrimson)
+                        Icon(Icons.Default.Map, contentDescription = "Map Tracking", tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -344,19 +344,19 @@ fun EmergencyChatScreen(
                 exit = fadeOut() + shrinkVertically()
             ) {
                 Surface(
-                    color = BrandCrimson.copy(alpha = 0.12f),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.CloudOff, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             "Network offline: Status & messages will automatically sync once connected.",
                             style = MaterialTheme.typography.labelSmall,
-                            color = BrandCrimson
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
@@ -485,7 +485,7 @@ fun EmergencyChatScreen(
                                     Icon(
                                         Icons.Default.TouchApp,
                                         contentDescription = null,
-                                        tint = BrandCrimson,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -581,7 +581,7 @@ fun EmergencyChatScreen(
                         "reached_gate" -> Triple(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         "at_desk" -> Triple(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
                         "which_ward" -> Triple(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f), MaterialTheme.colorScheme.onTertiaryContainer, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f))
-                        "started" -> Triple(BrandCrimson.copy(alpha = 0.14f), BrandCrimson, BrandCrimson.copy(alpha = 0.35f))
+                        "started" -> Triple(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
                         else -> Triple(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     }
                     Surface(
@@ -645,7 +645,7 @@ fun EmergencyChatScreen(
                         onClick = { if (canSend) sendTextMessage(inputText) },
                         enabled = canSend,
                         colors = IconButtonDefaults.iconButtonColors(
-                            containerColor = if (canSend) BrandCrimson else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            containerColor = if (canSend) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
                             disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                         ),
                         modifier = Modifier.size(48.dp)
@@ -725,7 +725,7 @@ fun ChatBubble(
                     bottomStart = if (isMine) 16.dp else 4.dp,
                     bottomEnd = if (isMine) 4.dp else 16.dp
                 ),
-                color = if (isMine) BrandCrimson else MaterialTheme.colorScheme.secondaryContainer,
+                color = if (isMine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
                 shadowElevation = 0.dp
             ) {
                 Row(
@@ -789,14 +789,14 @@ fun ChatBubble(
                     )
                     if (sRole.isNotBlank()) {
                         val roleBg = when (sRole.uppercase()) {
-                            "REQUESTER" -> BrandCrimson.copy(alpha = 0.14f)
+                            "REQUESTER" -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                             "DONOR" -> StatusAvailable.copy(alpha = 0.14f)
                             "COORDINATOR" -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                             "ADMIN" -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
                             else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                         }
                         val roleText = when (sRole.uppercase()) {
-                            "REQUESTER" -> BrandCrimson
+                            "REQUESTER" -> MaterialTheme.colorScheme.primary
                             "DONOR" -> StatusAvailable
                             "COORDINATOR" -> MaterialTheme.colorScheme.primary
                             "ADMIN" -> MaterialTheme.colorScheme.tertiary
@@ -832,7 +832,7 @@ fun ChatBubble(
                         onLongClick = { if (sText.isNotBlank()) onCopyText(sText) }
                     ),
                 shape = bubbleShape,
-                color = if (isMine) BrandCrimson else MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = if (isMine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
                 shadowElevation = 0.dp
             ) {
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {

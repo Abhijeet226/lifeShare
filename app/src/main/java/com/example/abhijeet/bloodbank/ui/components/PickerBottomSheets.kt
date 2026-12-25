@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.sp
 import com.example.abhijeet.bloodbank.data.model.CityModel
 import com.example.abhijeet.bloodbank.data.model.HospitalModel
 import com.example.abhijeet.bloodbank.ui.screens.segmentedListShape
-import com.example.abhijeet.bloodbank.ui.theme.BrandCrimson
 import com.example.abhijeet.bloodbank.ui.theme.heroBlushBorderColor
 import com.example.abhijeet.bloodbank.ui.theme.heroBlushContainerColor
 
@@ -67,7 +66,7 @@ fun HospitalPickerBottomSheet(
                     modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.LocalHospital, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.LocalHospital, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                     }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
@@ -128,7 +127,7 @@ fun HospitalPickerBottomSheet(
                                     Text(
                                         text = h.name,
                                         style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
-                                        color = if (isSelected) BrandCrimson else MaterialTheme.colorScheme.onSurface,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -148,7 +147,7 @@ fun HospitalPickerBottomSheet(
                                 }
                                 if (isSelected) {
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                                 }
                             }
                         }
@@ -197,7 +196,7 @@ fun CityPickerBottomSheet(
                     modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.LocationCity, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.LocationCity, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                     }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
@@ -258,13 +257,13 @@ fun CityPickerBottomSheet(
                                 Text(
                                     text = city.name,
                                     style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium),
-                                    color = if (isSelected) BrandCrimson else MaterialTheme.colorScheme.onSurface,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
                                 if (isSelected) {
-                                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                                 }
                             }
                         }

@@ -173,11 +173,11 @@ fun DonationHistoryScreen(
                                 horizontalArrangement = Arrangement.SpaceEvenly
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("$totalDonations", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = BrandCrimson)
+                                    Text("$totalDonations", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
                                     Text("Donations", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("$totalUnits", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = BrandCrimson)
+                                    Text("$totalUnits", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
                                     Text("Units Given", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -209,7 +209,7 @@ fun DonationHistoryScreen(
                                 Surface(
                                     modifier = Modifier.size(44.dp),
                                     shape = CircleShape,
-                                    color = BrandCrimson
+                                    color = MaterialTheme.colorScheme.primary
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(item.donorBloodGroup, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -350,7 +350,7 @@ fun DonationCertificateScreen(
                             )
                             printA4Certificate(context, cert, qrBitmap)
                         }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.Print, contentDescription = "Print PDF", tint = BrandCrimson)
+                            Icon(Icons.Default.Print, contentDescription = "Print PDF", tint = MaterialTheme.colorScheme.primary)
                         }
                         IconButton(onClick = {
                             val cert = certificate ?: DonationCertificate(
@@ -361,7 +361,7 @@ fun DonationCertificateScreen(
                             )
                             shareCertificateImage(context, cert, qrBitmap)
                         }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.Share, contentDescription = "Share Image", tint = BrandCrimson)
+                            Icon(Icons.Default.Share, contentDescription = "Share Image", tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
@@ -370,7 +370,7 @@ fun DonationCertificateScreen(
     ) { padding ->
         if (isLoading) {
             Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = BrandCrimson)
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
         } else {
             val cert = certificate
@@ -435,7 +435,7 @@ fun DonationCertificateScreen(
                         Text(
                             text = cert?.hospital?.ifBlank { "Hospital Blood Bank" } ?: "Hospital Blood Bank",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = BrandCrimson
+                            color = MaterialTheme.colorScheme.primary
                         )
 
                         Spacer(modifier = Modifier.height(16.dp))

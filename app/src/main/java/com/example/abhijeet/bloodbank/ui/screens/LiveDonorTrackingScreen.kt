@@ -34,7 +34,6 @@ import com.example.abhijeet.bloodbank.data.model.EmergencyTrackingResponse
 import com.example.abhijeet.bloodbank.data.model.NetworkResult
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
 import com.example.abhijeet.bloodbank.data.service.DonorLocationBroadcasterService
-import com.example.abhijeet.bloodbank.ui.theme.BrandCrimson
 import com.example.abhijeet.bloodbank.ui.theme.StatusAvailable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -316,7 +315,7 @@ fun LiveDonorTrackingScreen(
                         },
                         modifier = Modifier.size(44.dp)
                     ) {
-                        Icon(Icons.Default.Directions, contentDescription = "External Navigation", tint = BrandCrimson)
+                        Icon(Icons.Default.Directions, contentDescription = "External Navigation", tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -344,7 +343,7 @@ fun LiveDonorTrackingScreen(
                     },
                     modifier = Modifier.size(44.dp)
                 ) {
-                    Icon(Icons.Default.CenterFocusStrong, contentDescription = "Recenter Map", tint = BrandCrimson, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.CenterFocusStrong, contentDescription = "Recenter Map", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 }
             }
 
@@ -370,7 +369,7 @@ fun LiveDonorTrackingScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = BrandCrimson, strokeWidth = 2.dp)
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = "Connecting to Transit Radar",
@@ -378,7 +377,7 @@ fun LiveDonorTrackingScreen(
                                 )
                             }
                             IconButton(onClick = { onNavigateToChat(emergencyId) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "Team Chat", tint = BrandCrimson, modifier = Modifier.size(18.dp))
+                                Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "Team Chat", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                             }
                         }
                         Text(
@@ -467,11 +466,11 @@ fun LiveDonorTrackingScreen(
                                             )
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
-                                                color = BrandCrimson.copy(alpha = 0.12f)
+                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                                             ) {
                                                 Text(
                                                     text = donor.bloodGroup,
-                                                    color = BrandCrimson,
+                                                    color = MaterialTheme.colorScheme.primary,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     fontSize = 11.sp,
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -522,7 +521,7 @@ fun LiveDonorTrackingScreen(
                                                         },
                                                         modifier = Modifier.size(28.dp)
                                                     ) {
-                                                        Icon(Icons.Default.Call, contentDescription = "Call", tint = BrandCrimson, modifier = Modifier.size(16.dp))
+                                                        Icon(Icons.Default.Call, contentDescription = "Call", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                                                     }
                                                 }
                                             }

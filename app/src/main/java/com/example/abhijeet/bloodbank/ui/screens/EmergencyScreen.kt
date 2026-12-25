@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.sp
 import com.example.abhijeet.bloodbank.data.model.*
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
 import com.example.abhijeet.bloodbank.ui.components.ShimmerEmergencyRow
-import com.example.abhijeet.bloodbank.ui.theme.BrandCrimson
 import com.example.abhijeet.bloodbank.ui.theme.StatusAvailable
 import kotlinx.coroutines.launch
 
@@ -322,11 +321,11 @@ fun EmergencyScreen(
                                 ) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = BrandCrimson.copy(alpha = 0.12f),
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                                         modifier = Modifier.size(64.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Outlined.EmergencyShare, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(32.dp))
+                                            Icon(Icons.Outlined.EmergencyShare, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
                                         }
                                     }
                                     Spacer(modifier = Modifier.height(14.dp))
@@ -507,7 +506,7 @@ fun EmergencyItemCard(
             // Left: Minimal rounded-square Blood Group Badge
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = BrandCrimson,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(38.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -544,7 +543,7 @@ fun EmergencyItemCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = if (request.isCritical) MaterialTheme.colorScheme.errorContainer else BrandCrimson.copy(alpha = 0.10f)
+                        color = if (request.isCritical) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
@@ -570,7 +569,7 @@ fun EmergencyItemCard(
                             }
                             Text(
                                 text = request.urgency.uppercase(),
-                                color = if (request.isCritical) MaterialTheme.colorScheme.error else BrandCrimson,
+                                color = if (request.isCritical) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp,
                                 maxLines = 1,

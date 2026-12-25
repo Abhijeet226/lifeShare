@@ -224,7 +224,7 @@ fun HomeScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = BrandCrimson),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(modifier = Modifier.padding(18.dp)) {
@@ -400,11 +400,11 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isEligible) StatusAvailable.copy(alpha = 0.08f) else BrandCrimson.copy(alpha = 0.08f)
+                            containerColor = if (isEligible) StatusAvailable.copy(alpha = 0.08f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
                         ),
                         border = androidx.compose.foundation.BorderStroke(
                             1.dp,
-                            if (isEligible) StatusAvailable.copy(alpha = 0.25f) else BrandCrimson.copy(alpha = 0.25f)
+                            if (isEligible) StatusAvailable.copy(alpha = 0.25f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
                         )
                     ) {
                         Row(
@@ -417,14 +417,14 @@ fun HomeScreen(
                                 CircularProgressIndicator(
                                     progress = { progress },
                                     modifier = Modifier.size(52.dp),
-                                    color = if (isEligible) StatusAvailable else BrandCrimson,
-                                    trackColor = (if (isEligible) StatusAvailable else BrandCrimson).copy(alpha = 0.15f),
+                                    color = if (isEligible) StatusAvailable else MaterialTheme.colorScheme.primary,
+                                    trackColor = (if (isEligible) StatusAvailable else MaterialTheme.colorScheme.primary).copy(alpha = 0.15f),
                                     strokeWidth = 5.dp
                                 )
                                 Icon(
                                     if (isEligible) Icons.Default.Favorite else Icons.Default.HourglassTop,
                                     contentDescription = null,
-                                    tint = if (isEligible) StatusAvailable else BrandCrimson,
+                                    tint = if (isEligible) StatusAvailable else MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -436,7 +436,7 @@ fun HomeScreen(
                                     text = if (isEligible) "Medically Eligible to Donate" else "90-Day Donation Cooldown",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
-                                    color = if (isEligible) StatusAvailable else BrandCrimson
+                                    color = if (isEligible) StatusAvailable else MaterialTheme.colorScheme.primary
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
@@ -616,7 +616,7 @@ fun HomeScreen(
                                         onClick = { toggleRsvp(camp.id) },
                                         shape = RoundedCornerShape(12.dp),
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (camp.isUserRsvped) MaterialTheme.colorScheme.surfaceContainerHigh else BrandCrimson,
+                                            containerColor = if (camp.isUserRsvped) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.primary,
                                             contentColor = if (camp.isUserRsvped) MaterialTheme.colorScheme.onSurface else Color.White
                                         ),
                                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
@@ -707,10 +707,10 @@ fun HomeScreen(
                                 Surface(
                                     modifier = Modifier.size(36.dp),
                                     shape = CircleShape,
-                                    color = BrandCrimson.copy(alpha = 0.12f)
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.WaterDrop, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Default.WaterDrop, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                     }
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
@@ -743,7 +743,7 @@ fun HomeScreen(
                                             val isSelected = selectedCompatGroup.equals(bg, ignoreCase = true)
                                             Surface(
                                                 shape = RoundedCornerShape(12.dp),
-                                                color = if (isSelected) BrandCrimson else MaterialTheme.colorScheme.surfaceContainer,
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
                                                 border = if (isSelected) null else androidx.compose.foundation.BorderStroke(
                                                     0.5.dp,
                                                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
@@ -797,14 +797,14 @@ fun HomeScreen(
                                     ) {
                                         Surface(
                                             shape = CircleShape,
-                                            color = BrandCrimson.copy(alpha = 0.12f),
+                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                                             modifier = Modifier.size(34.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Icon(
                                                     Icons.Outlined.VolunteerActivism,
                                                     contentDescription = null,
-                                                    tint = BrandCrimson,
+                                                    tint = MaterialTheme.colorScheme.primary,
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                             }

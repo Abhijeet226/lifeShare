@@ -28,8 +28,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import com.example.abhijeet.bloodbank.ui.navigation.BottomNavTab
-import com.example.abhijeet.bloodbank.ui.theme.BrandCrimson
-import com.example.abhijeet.bloodbank.ui.theme.BrandCrimsonContainer
 
 @Composable
 fun MainContainerScreen(

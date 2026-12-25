@@ -192,7 +192,7 @@ fun SearchScreen() {
                         label = { Text("All Groups") },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = heroBlushContainerColor(),
-                            selectedLabelColor = BrandCrimson
+                            selectedLabelColor = MaterialTheme.colorScheme.primary
                         )
                     )
                 }
@@ -204,7 +204,7 @@ fun SearchScreen() {
                         label = { Text(bg) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = heroBlushContainerColor(),
-                            selectedLabelColor = BrandCrimson
+                            selectedLabelColor = MaterialTheme.colorScheme.primary
                         )
                     )
                 }
@@ -365,7 +365,7 @@ fun SearchScreen() {
                                 Surface(
                                     modifier = Modifier.size(38.dp),
                                     shape = RoundedCornerShape(10.dp),
-                                    color = BrandCrimson
+                                    color = MaterialTheme.colorScheme.primary
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(donor.bloodGroup, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)

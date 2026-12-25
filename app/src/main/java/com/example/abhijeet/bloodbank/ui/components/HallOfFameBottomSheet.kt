@@ -25,7 +25,6 @@ import com.example.abhijeet.bloodbank.ui.theme.TierGoldBright
 import com.example.abhijeet.bloodbank.ui.theme.TierGoldDeep
 import com.example.abhijeet.bloodbank.ui.theme.TierSilver
 import com.example.abhijeet.bloodbank.ui.theme.RankBadgeDarkText
-import com.example.abhijeet.bloodbank.ui.theme.BrandCrimson
 import com.example.abhijeet.bloodbank.ui.theme.heroBlushBorderColor
 import com.example.abhijeet.bloodbank.ui.theme.heroBlushContainerColor
 
@@ -196,7 +195,7 @@ fun HallOfFameBottomSheet(
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp
                                         ),
-                                        color = BrandCrimson,
+                                        color = MaterialTheme.colorScheme.primary,
                                         maxLines = 1,
                                         softWrap = false
                                     )
