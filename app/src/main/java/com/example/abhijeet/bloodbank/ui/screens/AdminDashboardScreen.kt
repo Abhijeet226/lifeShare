@@ -1361,117 +1361,160 @@ fun AdminDashboardScreen(
             var cExpanded by remember { mutableStateOf(false) }
             var isOnboarding by remember { mutableStateOf(false) }
 
-            AlertDialog(
+            ModalBottomSheet(
                 onDismissRequest = { if (!isOnboarding) showOnboardCoordinatorDialog = false },
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = RoundedCornerShape(24.dp),
-                title = { Text("Onboard Coordinator", fontWeight = FontWeight.Bold) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextField(value = cName, onValueChange = { cName = it }, label = { Text("Full Name") }, singleLine = true, shape = RoundedCornerShape(14.dp), colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth())
-                        TextField(value = cEmail, onValueChange = { cEmail = it }, label = { Text("Official Email") }, singleLine = true, shape = RoundedCornerShape(14.dp), colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth())
-                        TextField(value = cMobile, onValueChange = { cMobile = it }, label = { Text("Mobile Number") }, singleLine = true, shape = RoundedCornerShape(14.dp), colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth())
-                        TextField(value = cStaffId, onValueChange = { cStaffId = it }, label = { Text("Hospital Staff ID") }, singleLine = true, shape = RoundedCornerShape(14.dp), colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth())
-                        ExposedDropdownMenuBox(expanded = cExpanded, onExpandedChange = { cExpanded = !cExpanded }) {
-                            TextField(
-                                value = cHospital?.name ?: "Select Hospital",
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Assigned Hospital") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = cExpanded) },
-                                shape = RoundedCornerShape(14.dp),
-                                colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface),
-                                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
-                            )
-                            ExposedDropdownMenu(expanded = cExpanded, onDismissRequest = { cExpanded = false }) {
-                                hospitals.filter { it.isActive }.forEach { h ->
-                                    DropdownMenuItem(text = { Text(h.name, fontSize = 13.sp) }, onClick = { cHospital = h; cExpanded = false })
-                                }
+                containerColor = MaterialTheme.colorScheme.surface
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 24.dp)
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Onboard Coordinator", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    TextField(value = cName, onValueChange = { cName = it }, label = { Text("Full Name") }, singleLine = true, shape = RoundedCornerShape(14.dp), colors = tonalTextFieldColors(), modifier = Modifier.fillMaxWidth())
+                    TextField(value = cEmail, onValueChange = { cEmail = it }, label = { Text("Official Email") }, singleLine = true, shape = RoundedCornerShape(14.dp), colors = tonalTextFieldColors(), modifier = Modifier.fillMaxWidth())
+                    TextField(value = cMobile, onValueChange = { cMobile = it }, label = { Text("Mobile Number") }, singleLine = true, shape = RoundedCornerShape(14.dp), colors = tonalTextFieldColors(), modifier = Modifier.fillMaxWidth())
+                    TextField(value = cStaffId, onValueChange = { cStaffId = it }, label = { Text("Hospital Staff ID") }, singleLine = true, shape = RoundedCornerShape(14.dp), colors = tonalTextFieldColors(), modifier = Modifier.fillMaxWidth())
+                    ExposedDropdownMenuBox(expanded = cExpanded, onExpandedChange = { cExpanded = !cExpanded }) {
+                        TextField(
+                            value = cHospital?.name ?: "Select Hospital",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Assigned Hospital") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = cExpanded) },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = tonalTextFieldColors(),
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(expanded = cExpanded, onDismissRequest = { cExpanded = false }) {
+                            hospitals.filter { it.isActive }.forEach { h ->
+                                DropdownMenuItem(text = { Text(h.name, fontSize = 13.sp) }, onClick = { cHospital = h; cExpanded = false })
                             }
                         }
                     }
-                },
-                confirmButton = {
-                    Button(
-                        enabled = !isOnboarding && cName.isNotBlank() && cEmail.isNotBlank() && cHospital != null,
-                        onClick = {
-                            isOnboarding = true
-                            coroutineScope.launch {
-                                when (val res = apiRepo.onboardAdminCoordinator(cName, cEmail, cMobile, cHospital?.id.orEmpty(), cStaffId)) {
-                                    is NetworkResult.Success -> {
-                                        showOnboardCoordinatorDialog = false
-                                        snackbarHostState.showSnackbar(res.data)
-                                        loadAllData()
-                                    }
-                                    is NetworkResult.Error -> Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
-                                    is NetworkResult.Loading -> {}
-                                }
-                                isOnboarding = false
-                            }
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(if (isOnboarding) "Onboarding..." else "Onboard", fontWeight = FontWeight.Bold)
+                        OutlinedButton(
+                            enabled = !isOnboarding,
+                            onClick = { showOnboardCoordinatorDialog = false },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).height(50.dp)
+                        ) { Text("Cancel") }
+                        Button(
+                            enabled = !isOnboarding && cName.isNotBlank() && cEmail.isNotBlank() && cHospital != null,
+                            onClick = {
+                                isOnboarding = true
+                                coroutineScope.launch {
+                                    when (val res = apiRepo.onboardAdminCoordinator(cName, cEmail, cMobile, cHospital?.id.orEmpty(), cStaffId)) {
+                                        is NetworkResult.Success -> {
+                                            showOnboardCoordinatorDialog = false
+                                            snackbarHostState.showSnackbar(res.data)
+                                            loadAllData()
+                                        }
+                                        is NetworkResult.Error -> Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                                        is NetworkResult.Loading -> {}
+                                    }
+                                    isOnboarding = false
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                            modifier = Modifier.weight(1.3f).height(50.dp)
+                        ) {
+                            Text(if (isOnboarding) "Onboarding..." else "Onboard", fontWeight = FontWeight.Bold)
+                        }
                     }
-                },
-                dismissButton = {
-                    TextButton(enabled = !isOnboarding, onClick = { showOnboardCoordinatorDialog = false }) { Text("Cancel") }
                 }
-            )
+            }
         }
 
         emergencyToCancelWithReason?.let { targetEm ->
             val reasons = listOf("Duplicate SOS", "Fulfilled externally", "Invalid / Fraud", "Hospital request")
             var selectedReason by remember(targetEm.id) { mutableStateOf(reasons.first()) }
-            AlertDialog(
+            ModalBottomSheet(
                 onDismissRequest = { emergencyToCancelWithReason = null },
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = RoundedCornerShape(24.dp),
-                icon = { Icon(Icons.Outlined.Cancel, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                title = { Text("Cancel SOS Broadcast", fontWeight = FontWeight.Bold) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            "Select a reason for cancelling ${targetEm.patientName.ifBlank { "this request" }}:",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        reasons.forEach { reason ->
-                            Row(
+                containerColor = MaterialTheme.colorScheme.surface
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 24.dp)
+                        .navigationBarsPadding(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Cancel, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Cancel SOS Broadcast", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        "Select a reason for cancelling ${targetEm.patientName.ifBlank { "this request" }}:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        reasons.forEachIndexed { rIdx, reason ->
+                            val isSelected = selectedReason == reason
+                            Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { selectedReason = reason }
-                                    .padding(vertical = 6.dp, horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .clip(segmentedListShape(rIdx, reasons.size))
+                                    .clickable { selectedReason = reason },
+                                shape = segmentedListShape(rIdx, reasons.size),
+                                color = if (isSelected) heroBlushContainerColor() else MaterialTheme.colorScheme.surfaceContainerLow
                             ) {
-                                RadioButton(selected = selectedReason == reason, onClick = { selectedReason = reason })
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(reason, style = MaterialTheme.typography.bodyMedium)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    RadioButton(selected = isSelected, onClick = { selectedReason = reason })
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        reason,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
                         }
                     }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            emergencyToCancelWithReason = null
-                            handleAdminEmergencyAction(targetEm, resolve = false, reason = selectedReason)
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Confirm Cancel", fontWeight = FontWeight.Bold)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { emergencyToCancelWithReason = null }) {
-                        Text("Keep active")
+                        OutlinedButton(
+                            onClick = { emergencyToCancelWithReason = null },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).height(50.dp)
+                        ) { Text("Keep active") }
+                        Button(
+                            onClick = {
+                                emergencyToCancelWithReason = null
+                                handleAdminEmergencyAction(targetEm, resolve = false, reason = selectedReason)
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                            modifier = Modifier.weight(1.2f).height(50.dp)
+                        ) {
+                            Text("Confirm Cancel", fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
-            )
+            }
         }
 
         editingHospital?.let { target ->
@@ -1491,204 +1534,207 @@ fun AdminDashboardScreen(
                 loadingCoords = false
             }
 
-            AlertDialog(
+            ModalBottomSheet(
                 onDismissRequest = { if (!isSaving) editingHospital = null },
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = RoundedCornerShape(24.dp),
-                title = { Text("Edit Hospital", fontWeight = FontWeight.Bold) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TextField(
-                            value = name,
-                            onValueChange = { name = it },
-                            label = { Text("Hospital Name") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface),
-                            modifier = Modifier.fillMaxWidth()
+                containerColor = MaterialTheme.colorScheme.surface
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 24.dp)
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Edit Hospital", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    TextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Hospital Name") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = tonalTextFieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    TextField(
+                        value = address,
+                        onValueChange = { address = it },
+                        label = { Text("Address") },
+                        maxLines = 2,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = tonalTextFieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    TextField(
+                        value = phone,
+                        onValueChange = { phone = it },
+                        label = { Text("Contact Phone") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = tonalTextFieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { syncActive = !syncActive }
+                            .padding(vertical = 4.dp)
+                    ) {
+                        Checkbox(checked = syncActive, onCheckedChange = { syncActive = it })
+                        Text(
+                            "Sync name/address to active emergencies (past certificates stay unchanged)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        TextField(
-                            value = address,
-                            onValueChange = { address = it },
-                            label = { Text("Address") },
-                            maxLines = 2,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        TextField(
-                            value = phone,
-                            onValueChange = { phone = it },
-                            label = { Text("Contact Phone") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().clickable { syncActive = !syncActive }
-                        ) {
-                            Checkbox(checked = syncActive, onCheckedChange = { syncActive = it })
-                            Text(
-                                "Sync name/address to active emergencies (past certificates stay unchanged)",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (loadingCoords) {
-                            Text("Loading assigned coordinators...", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else if (assignedCoords.isNotEmpty()) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                            Text("Assigned Coordinators (${assignedCoords.size})", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                            assignedCoords.forEach { coord ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(coord.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                        if (coord.email.isNotBlank()) {
-                                            Text(coord.email, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                                        }
+                    }
+                    if (loadingCoords) {
+                        Text("Loading assigned coordinators...", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else if (assignedCoords.isNotEmpty()) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        Text("Assigned Coordinators (${assignedCoords.size})", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        assignedCoords.forEach { coord ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(coord.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    if (coord.email.isNotBlank()) {
+                                        Text(coord.email, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                     }
-                                    TextButton(
-                                        onClick = {
-                                            coroutineScope.launch {
-                                                when (val res = apiRepo.unassignHospitalCoordinator(target.id, coord.id)) {
-                                                    is NetworkResult.Success -> {
-                                                        assignedCoords = assignedCoords.filterNot { it.id == coord.id }
-                                                        snackbarHostState.showSnackbar(res.data)
-                                                    }
-                                                    is NetworkResult.Error -> {
-                                                        Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
-                                                    }
-                                                    is NetworkResult.Loading -> {}
+                                }
+                                TextButton(
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            when (val res = apiRepo.unassignHospitalCoordinator(target.id, coord.id)) {
+                                                is NetworkResult.Success -> {
+                                                    assignedCoords = assignedCoords.filterNot { it.id == coord.id }
+                                                    snackbarHostState.showSnackbar(res.data)
                                                 }
+                                                is NetworkResult.Error -> {
+                                                    Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                                                }
+                                                is NetworkResult.Loading -> {}
                                             }
                                         }
-                                    ) {
-                                        Text("Unassign", color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
+                                ) {
+                                    Text("Unassign", color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
                     }
-                },
-                confirmButton = {
-                    Button(
-                        enabled = !isSaving && name.isNotBlank() && address.isNotBlank(),
-                        onClick = {
-                            isSaving = true
-                            coroutineScope.launch {
-                                when (val res = apiRepo.updateAdminHospital(
-                                    hospitalId = target.id,
-                                    name = name,
-                                    address = address,
-                                    phone = phone,
-                                    syncActiveEmergencies = syncActive
-                                )) {
-                                    is NetworkResult.Success -> {
-                                        Toast.makeText(context, res.data, Toast.LENGTH_SHORT).show()
-                                        editingHospital = null
-                                        loadAllData()
-                                    }
-                                    is NetworkResult.Error -> {
-                                        Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
-                                    }
-                                    is NetworkResult.Loading -> {}
-                                }
-                                isSaving = false
-                            }
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(if (isSaving) "Saving..." else "Save", fontWeight = FontWeight.Bold)
-                    }
-                },
-                dismissButton = {
-                    TextButton(enabled = !isSaving, onClick = { editingHospital = null }) {
-                        Text("Cancel")
+                        OutlinedButton(
+                            enabled = !isSaving,
+                            onClick = { editingHospital = null },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).height(50.dp)
+                        ) { Text("Cancel") }
+                        Button(
+                            enabled = !isSaving && name.isNotBlank() && address.isNotBlank(),
+                            onClick = {
+                                isSaving = true
+                                coroutineScope.launch {
+                                    when (val res = apiRepo.updateAdminHospital(
+                                        hospitalId = target.id,
+                                        name = name,
+                                        address = address,
+                                        phone = phone,
+                                        syncActiveEmergencies = syncActive
+                                    )) {
+                                        is NetworkResult.Success -> {
+                                            Toast.makeText(context, res.data, Toast.LENGTH_SHORT).show()
+                                            editingHospital = null
+                                            loadAllData()
+                                        }
+                                        is NetworkResult.Error -> {
+                                            Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                                        }
+                                        is NetworkResult.Loading -> {}
+                                    }
+                                    isSaving = false
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                            modifier = Modifier.weight(1.2f).height(50.dp)
+                        ) {
+                            Text(if (isSaving) "Saving..." else "Save", fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
-            )
+            }
         }
 
         removingHospital?.let { target ->
             val impact = removingHospitalImpact
             var isWorking by remember(target.id) { mutableStateOf(false) }
 
-            AlertDialog(
+            ModalBottomSheet(
                 onDismissRequest = { if (!isWorking) removingHospital = null },
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = RoundedCornerShape(24.dp),
-                icon = { Icon(Icons.Outlined.Archive, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                title = { Text("Archive or Remove", fontWeight = FontWeight.Bold) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(target.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
-                        if (isLoadingImpact) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                Text("Checking linked emergencies & donors...", style = MaterialTheme.typography.bodySmall)
-                            }
-                        } else if (impact != null) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("Active emergencies: ${impact.activeEmergencies}", style = MaterialTheme.typography.bodySmall)
-                                    Text("Responding donors: ${impact.respondingDonors}", style = MaterialTheme.typography.bodySmall)
-                                    Text("Assigned coordinators: ${impact.coordinators}", style = MaterialTheme.typography.bodySmall)
-                                    Text("Past completed donations: ${impact.historicalDonations}", style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                            Text(
-                                text = if (impact.canHardDelete) {
-                                    "No linked records found. Archiving hides it safely; deleting removes it permanently."
-                                } else {
-                                    "Hard delete is blocked to protect active emergencies and past certificates. Archive hides this hospital from new SOS posts while keeping everything intact."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                containerColor = MaterialTheme.colorScheme.surface
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 24.dp)
+                        .navigationBarsPadding(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Archive, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Archive or Remove", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                    Text(target.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                    if (isLoadingImpact) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Text("Checking linked emergencies & donors...", style = MaterialTheme.typography.bodySmall)
                         }
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        enabled = !isWorking && !isLoadingImpact,
-                        onClick = {
-                            isWorking = true
-                            coroutineScope.launch {
-                                when (val res = apiRepo.archiveOrDeleteAdminHospital(target.id, archiveOnly = true)) {
-                                    is NetworkResult.Success -> {
-                                        Toast.makeText(context, res.data, Toast.LENGTH_LONG).show()
-                                        removingHospital = null
-                                        loadAllData()
-                                    }
-                                    is NetworkResult.Error -> {
-                                        Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
-                                    }
-                                    is NetworkResult.Loading -> {}
-                                }
-                                isWorking = false
+                    } else if (impact != null) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Active emergencies: ${impact.activeEmergencies}", style = MaterialTheme.typography.bodySmall)
+                                Text("Responding donors: ${impact.respondingDonors}", style = MaterialTheme.typography.bodySmall)
+                                Text("Assigned coordinators: ${impact.coordinators}", style = MaterialTheme.typography.bodySmall)
+                                Text("Past completed donations: ${impact.historicalDonations}", style = MaterialTheme.typography.bodySmall)
                             }
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
-                    ) {
-                        Text(if (isWorking) "Archiving..." else "Archive", fontWeight = FontWeight.Bold)
+                        }
+                        Text(
+                            text = if (impact.canHardDelete) {
+                                "No linked records found. Archiving hides it safely; deleting removes it permanently."
+                            } else {
+                                "Hard delete is blocked to protect active emergencies and past certificates. Archive hides this hospital from new SOS posts while keeping everything intact."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                },
-                dismissButton = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         if (impact?.canHardDelete == true) {
-                            TextButton(
+                            FilledTonalButton(
                                 enabled = !isWorking,
                                 onClick = {
                                     isWorking = true
@@ -1706,17 +1752,56 @@ fun AdminDashboardScreen(
                                         }
                                         isWorking = false
                                     }
-                                }
+                                },
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f).height(50.dp)
                             ) {
-                                Text("Delete", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                                Text("Delete", fontWeight = FontWeight.Bold)
                             }
+                        } else {
+                            OutlinedButton(
+                                enabled = !isWorking,
+                                onClick = { removingHospital = null },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f).height(50.dp)
+                            ) { Text("Cancel") }
                         }
-                        TextButton(enabled = !isWorking, onClick = { removingHospital = null }) {
-                            Text("Cancel")
+                        Button(
+                            enabled = !isWorking && !isLoadingImpact,
+                            onClick = {
+                                isWorking = true
+                                coroutineScope.launch {
+                                    when (val res = apiRepo.archiveOrDeleteAdminHospital(target.id, archiveOnly = true)) {
+                                        is NetworkResult.Success -> {
+                                            Toast.makeText(context, res.data, Toast.LENGTH_LONG).show()
+                                            removingHospital = null
+                                            loadAllData()
+                                        }
+                                        is NetworkResult.Error -> {
+                                            Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                                        }
+                                        is NetworkResult.Loading -> {}
+                                    }
+                                    isWorking = false
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                            modifier = Modifier.weight(1.2f).height(50.dp)
+                        ) {
+                            Text(if (isWorking) "Archiving..." else "Archive", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
-            )
+            }
         }
 
         // Add Camp Dialog
@@ -1796,105 +1881,116 @@ fun AddHospitalDialog(
     var isSubmitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(24.dp),
-        title = { Text("Add Verified Hospital Center", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                errorMessage?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-
-                TextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Hospital Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
-                )
-
-                TextField(
-                    value = address,
-                    onValueChange = { address = it },
-                    label = { Text("Address / District") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
-                )
-
-                TextField(
-                    value = phone,
-                    onValueChange = { phone = it },
-                    label = { Text("Contact Phone") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
-                )
-
-                TextField(
-                    value = city,
-                    onValueChange = { city = it },
-                    label = { Text("City (Odisha)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
-                )
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp)
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Add Verified Hospital", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            errorMessage?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (name.isBlank() || address.isBlank()) {
-                        errorMessage = "Name and address are required"
-                        return@Button
-                    }
-                    isSubmitting = true
-                    coroutineScope.launch {
-                        when (val res = apiRepo.createAdminHospital(
-                            name = name,
-                            address = address,
-                            phone = phone,
-                            city = city,
-                            cityId = null,
-                            verified = isVerified,
-                            emergencySupport = emergencySupport
-                        )) {
-                            is NetworkResult.Success -> {
-                                isSubmitting = false
-                                onCreated()
-                            }
-                            is NetworkResult.Error -> {
-                                isSubmitting = false
-                                errorMessage = res.message
-                            }
-                            is NetworkResult.Loading -> {}
+            TextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Hospital Name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = tonalTextFieldColors()
+            )
+            TextField(
+                value = address,
+                onValueChange = { address = it },
+                label = { Text("Address / District") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = tonalTextFieldColors()
+            )
+            TextField(
+                value = phone,
+                onValueChange = { phone = it },
+                label = { Text("Contact Phone") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = tonalTextFieldColors()
+            )
+            TextField(
+                value = city,
+                onValueChange = { city = it },
+                label = { Text("City (Odisha)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = tonalTextFieldColors()
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f).height(50.dp)
+                ) { Text("Cancel") }
+                Button(
+                    onClick = {
+                        if (name.isBlank() || address.isBlank()) {
+                            errorMessage = "Name and address are required"
+                            return@Button
                         }
+                        isSubmitting = true
+                        coroutineScope.launch {
+                            when (val res = apiRepo.createAdminHospital(
+                                name = name,
+                                address = address,
+                                phone = phone,
+                                city = city,
+                                cityId = null,
+                                verified = isVerified,
+                                emergencySupport = emergencySupport
+                            )) {
+                                is NetworkResult.Success -> {
+                                    isSubmitting = false
+                                    onCreated()
+                                }
+                                is NetworkResult.Error -> {
+                                    isSubmitting = false
+                                    errorMessage = res.message
+                                }
+                                is NetworkResult.Loading -> {}
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                    enabled = !isSubmitting,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1.3f).height(50.dp)
+                ) {
+                    if (isSubmitting) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
+                    } else {
+                        Text("Save Hospital", fontWeight = FontWeight.Bold)
                     }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
-                enabled = !isSubmitting
-            ) {
-                if (isSubmitting) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White)
-                } else {
-                    Text("Save Hospital", color = Color.White)
                 }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -2122,6 +2218,7 @@ fun ManageUserDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddCampDialog(
     hospitals: List<HospitalModel>,
@@ -2143,150 +2240,158 @@ fun AddCampDialog(
     var isSubmitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(24.dp),
-        title = { Text("Schedule Blood Donation Camp", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                errorMessage?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp)
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Schedule Blood Camp", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            errorMessage?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            TextField(
+                value = title,
+                onValueChange = { title = it },
+                label = { Text("Camp Title / Drive Name") },
+                placeholder = { Text("e.g. Mega Voluntary Blood Drive") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = tonalTextFieldColors()
+            )
+            TextField(
+                value = organizer,
+                onValueChange = { organizer = it },
+                label = { Text("Organizer Organization") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = tonalTextFieldColors()
+            )
+            TextField(
+                value = venue,
+                onValueChange = { venue = it },
+                label = { Text("Venue Address") },
+                placeholder = { Text("e.g. Exhibition Ground, Unit-3") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = tonalTextFieldColors()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Camp Title / Drive Name") },
-                    placeholder = { Text("e.g. Mega Voluntary Blood Drive") },
+                    value = city,
+                    onValueChange = { city = it },
+                    label = { Text("City") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp),
-                    colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
+                    colors = tonalTextFieldColors()
                 )
-
                 TextField(
-                    value = organizer,
-                    onValueChange = { organizer = it },
-                    label = { Text("Organizer Organization") },
+                    value = targetUnits,
+                    onValueChange = { targetUnits = it },
+                    label = { Text("Target Units") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp),
-                    colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
-                )
-
-                TextField(
-                    value = venue,
-                    onValueChange = { venue = it },
-                    label = { Text("Venue Address") },
-                    placeholder = { Text("e.g. Exhibition Ground, Unit-3") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextField(
-                        value = city,
-                        onValueChange = { city = it },
-                        label = { Text("City") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
-                    )
-                    TextField(
-                        value = targetUnits,
-                        onValueChange = { targetUnits = it },
-                        label = { Text("Target Units") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextField(
-                        value = startDate,
-                        onValueChange = { startDate = it },
-                        label = { Text("Start Date") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
-                    )
-                    TextField(
-                        value = endDate,
-                        onValueChange = { endDate = it },
-                        label = { Text("End Date") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
-                    )
-                }
-
-                TextField(
-                    value = phone,
-                    onValueChange = { phone = it },
-                    label = { Text("Contact Phone") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
+                    colors = tonalTextFieldColors()
                 )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (title.isBlank() || venue.isBlank()) {
-                        errorMessage = "Title and Venue address are required"
-                        return@Button
-                    }
-                    isSubmitting = true
-                    coroutineScope.launch {
-                        when (val res = apiRepo.createCamp(
-                            title = title,
-                            organizerName = organizer,
-                            hospitalName = selectedHospital,
-                            venueAddress = venue,
-                            cityName = city,
-                            startDate = startDate,
-                            endDate = endDate,
-                            targetUnits = targetUnits.toIntOrNull() ?: 50,
-                            contactPhone = phone
-                        )) {
-                            is NetworkResult.Success -> {
-                                isSubmitting = false
-                                onCreated()
-                            }
-                            is NetworkResult.Error -> {
-                                isSubmitting = false
-                                errorMessage = res.message
-                            }
-                            is NetworkResult.Loading -> {}
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextField(
+                    value = startDate,
+                    onValueChange = { startDate = it },
+                    label = { Text("Start Date") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = tonalTextFieldColors()
+                )
+                TextField(
+                    value = endDate,
+                    onValueChange = { endDate = it },
+                    label = { Text("End Date") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = tonalTextFieldColors()
+                )
+            }
+            TextField(
+                value = phone,
+                onValueChange = { phone = it },
+                label = { Text("Contact Phone") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = tonalTextFieldColors()
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f).height(50.dp)
+                ) { Text("Cancel") }
+                Button(
+                    onClick = {
+                        if (title.isBlank() || venue.isBlank()) {
+                            errorMessage = "Title and Venue address are required"
+                            return@Button
                         }
+                        isSubmitting = true
+                        coroutineScope.launch {
+                            when (val res = apiRepo.createCamp(
+                                title = title,
+                                organizerName = organizer,
+                                hospitalName = selectedHospital,
+                                venueAddress = venue,
+                                cityName = city,
+                                startDate = startDate,
+                                endDate = endDate,
+                                targetUnits = targetUnits.toIntOrNull() ?: 50,
+                                contactPhone = phone
+                            )) {
+                                is NetworkResult.Success -> {
+                                    isSubmitting = false
+                                    onCreated()
+                                }
+                                is NetworkResult.Error -> {
+                                    isSubmitting = false
+                                    errorMessage = res.message
+                                }
+                                is NetworkResult.Loading -> {}
+                            }
+                        }
+                    },
+                    enabled = !isSubmitting,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1.3f).height(50.dp)
+                ) {
+                    if (isSubmitting) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
+                    } else {
+                        Text("Publish Camp", fontWeight = FontWeight.Bold)
                     }
-                },
-                enabled = !isSubmitting,
-                colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                if (isSubmitting) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White)
-                } else {
-                    Text("Publish Camp Drive", color = Color.White)
                 }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+    }
 }
