@@ -179,12 +179,12 @@ fun LiveDonorTrackingScreen(
                             val minLon = lons.minOrNull()
                             if (maxLat != null && minLat != null && maxLon != null && minLon != null) {
                                 val box = BoundingBox(
-                                    maxLat + 0.006,
-                                    maxLon + 0.006,
-                                    minLat - 0.006,
-                                    minLon - 0.006
+                                    maxLat + 0.014,
+                                    maxLon + 0.012,
+                                    minLat - 0.018,
+                                    minLon - 0.012
                                 )
-                                map.zoomToBoundingBox(box, true, 110)
+                                map.zoomToBoundingBox(box, true, 170)
                             } else {
                                 map.controller.setCenter(hospPoint)
                             }
@@ -537,40 +537,36 @@ fun LiveDonorTrackingScreen(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                         border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Header: Hospital & Target Info
+                        // Slim closest-ETA line (hospital name already lives in floating top pill)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = track.hospital,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    maxLines = 1
-                                )
-                                val activeCount = track.donors.size
                                 val closestDonor = track.donors.minByOrNull { it.distanceKm }
                                 val subtext = if (closestDonor != null) {
-                                    "$activeCount Donor(s) en route • Closest ETA ~${closestDonor.etaMinutes}m (${String.format("%.1f", closestDonor.distanceKm)} km)"
+                                    "Closest ETA ~${closestDonor.etaMinutes}m • ${String.format("%.1f", closestDonor.distanceKm)} km"
                                 } else {
                                     "Awaiting donor transit updates..."
                                 }
                                 Text(
                                     text = subtext,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.SemiBold
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -612,6 +608,7 @@ fun LiveDonorTrackingScreen(
                                 },
                                 modifier = Modifier.weight(1f).height(46.dp),
                                 shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (isGpsBroadcasting) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primaryContainer,
                                     contentColor = if (isGpsBroadcasting) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
@@ -624,9 +621,11 @@ fun LiveDonorTrackingScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    if (isGpsBroadcasting) "Stop GPS" else "Broadcast GPS",
+                                    if (isGpsBroadcasting) "Stop GPS" else "Share GPS",
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
 
@@ -648,11 +647,12 @@ fun LiveDonorTrackingScreen(
                                 },
                                 modifier = Modifier.weight(1f).height(46.dp),
                                 shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = StatusAvailable)
                             ) {
                                 Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("I've Arrived", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("I've Arrived", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
                             }
                         }
                     }
