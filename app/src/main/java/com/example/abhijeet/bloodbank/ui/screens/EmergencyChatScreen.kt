@@ -2,8 +2,10 @@ package com.example.abhijeet.bloodbank.ui.screens
 
 import android.widget.Toast
 import androidx.compose.animation.*
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -20,11 +22,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.abhijeet.bloodbank.data.model.*
@@ -34,7 +40,7 @@ import com.example.abhijeet.bloodbank.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun EmergencyChatScreen(
     emergencyId: String,
@@ -493,28 +499,67 @@ fun EmergencyChatScreen(
                     }
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    state = listState,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(vertical = 8.dp)
-                ) {
-                    itemsIndexed(
-                        items = messages,
-                        key = { index, msg ->
-                            val mId = msg.id.orEmpty()
-                            val mTime = msg.createdAt.orEmpty()
-                            if (mId.isNotBlank()) "${mId}_$index" else "msg_${mTime}_$index"
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        state = listState,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        contentPadding = PaddingValues(vertical = 8.dp)
+                    ) {
+                        itemsIndexed(
+                            items = messages,
+                            key = { index, msg ->
+                                val mId = msg.id.orEmpty()
+                                val mTime = msg.createdAt.orEmpty()
+                                if (mId.isNotBlank()) "${mId}_$index" else "msg_${mTime}_$index"
+                            }
+                        ) { index, msg ->
+                            val prev = if (index > 0) messages[index - 1] else null
+                            val isGrouped = prev != null &&
+                                prev.senderId.orEmpty().isNotBlank() &&
+                                prev.senderId.orEmpty() == msg.senderId.orEmpty() &&
+                                prev.messageType.orEmpty().uppercase() == "TEXT" &&
+                                msg.messageType.orEmpty().uppercase() == "TEXT"
+                            val clipboard = LocalClipboardManager.current
+                            ChatBubble(
+                                message = msg,
+                                currentUserId = currentUserId,
+                                currentUserName = currentUserName,
+                                isGroupedWithPrevious = isGrouped,
+                                onCopyText = { text ->
+                                    clipboard.setText(AnnotatedString(text))
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    Toast.makeText(context, "Message copied", Toast.LENGTH_SHORT).show()
+                                }
+                            )
                         }
-                    ) { _, msg ->
-                        ChatBubble(
-                            message = msg,
-                            currentUserId = currentUserId,
-                            currentUserName = currentUserName
-                        )
+                    }
+
+                    // Floating Scroll-to-Bottom Pill when reading older messages
+                    val showScrollToBottom by remember {
+                        derivedStateOf {
+                            messages.size > 4 &&
+                                (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) < messages.lastIndex - 1
+                        }
+                    }
+                    if (showScrollToBottom) {
+                        SmallFloatingActionButton(
+                            onClick = {
+                                coroutineScope.launch {
+                                    listState.animateScrollToItem(messages.lastIndex)
+                                }
+                            },
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 14.dp, bottom = 10.dp)
+                        ) {
+                            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Scroll to latest")
+                        }
                     }
                 }
             }
@@ -579,6 +624,8 @@ fun EmergencyChatScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -591,14 +638,21 @@ fun EmergencyChatScreen(
                         maxLines = 3
                     )
                     Spacer(modifier = Modifier.width(8.dp))
+                    val canSend = inputText.isNotBlank()
                     IconButton(
-                        onClick = {
-                            sendTextMessage(inputText)
-                        },
-                        colors = IconButtonDefaults.iconButtonColors(containerColor = BrandCrimson),
+                        onClick = { if (canSend) sendTextMessage(inputText) },
+                        enabled = canSend,
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = if (canSend) BrandCrimson else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ),
                         modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.White)
+                        Icon(
+                            Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Send",
+                            tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        )
                     }
                 }
             }
@@ -606,17 +660,46 @@ fun EmergencyChatScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ChatBubble(
     message: ChatMessage,
     currentUserId: String = "",
-    currentUserName: String = ""
+    currentUserName: String = "",
+    isGroupedWithPrevious: Boolean = false,
+    onCopyText: (String) -> Unit = {}
 ) {
     val sId = message.senderId.orEmpty()
     val sName = message.senderName.orEmpty().ifBlank { "User" }
     val sRole = message.senderRole.orEmpty()
     val sText = message.messageText.orEmpty()
     val sType = message.messageType.orEmpty().uppercase()
+
+    // Centered System Event Pill (Google Messages style)
+    if (sType == "STATUS_CHANGE" || sType == "ETA_UPDATE") {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 0.dp
+            ) {
+                Text(
+                    text = sText,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                )
+            }
+        }
+        return
+    }
 
     // Robust Multi-Factor Self-Determination
     val isMine = message.isSelf ||
@@ -625,7 +708,7 @@ fun ChatBubble(
             (currentUserName.isNotBlank() && sName.equals(currentUserName, ignoreCase = true)) ||
             sName.equals("Me", ignoreCase = true)
 
-    val isMilestone = sType == "MILESTONE" || sType == "STATUS_CHANGE" || sType == "ETA_UPDATE"
+    val isMilestone = sType == "MILESTONE"
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -691,8 +774,8 @@ fun ChatBubble(
                 }
             }
         } else {
-            // Standard User Message Bubble
-            if (!isMine) {
+            // Standard User Message Bubble (grouped cleanly)
+            if (!isMine && !isGroupedWithPrevious) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(start = 8.dp, bottom = 2.dp)
@@ -733,20 +816,27 @@ fun ChatBubble(
                 }
             }
 
+            val bubbleShape = RoundedCornerShape(
+                topStart = if (!isMine && isGroupedWithPrevious) 6.dp else 16.dp,
+                topEnd = if (isMine && isGroupedWithPrevious) 6.dp else 16.dp,
+                bottomStart = if (isMine) 16.dp else 4.dp,
+                bottomEnd = if (isMine) 4.dp else 16.dp
+            )
             Surface(
-                shape = RoundedCornerShape(
-                    topStart = 16.dp,
-                    topEnd = 16.dp,
-                    bottomStart = if (isMine) 16.dp else 4.dp,
-                    bottomEnd = if (isMine) 4.dp else 16.dp
-                ),
-                color = if (isMine) BrandCrimson else MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier
+                    .clip(bubbleShape)
+                    .combinedClickable(
+                        onClick = {},
+                        onLongClick = { if (sText.isNotBlank()) onCopyText(sText) }
+                    ),
+                shape = bubbleShape,
+                color = if (isMine) BrandCrimson else MaterialTheme.colorScheme.surfaceContainerHigh,
                 shadowElevation = 0.dp
             ) {
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Text(
                         text = sText,
-                        color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.bodyMedium
                     )
 

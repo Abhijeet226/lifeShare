@@ -13,6 +13,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -32,7 +34,13 @@ import com.example.abhijeet.bloodbank.data.model.NetworkResult
 import com.example.abhijeet.bloodbank.data.model.PendingVerificationItem
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
 import com.google.gson.JsonParser
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.delay
@@ -45,11 +53,15 @@ import androidx.compose.ui.text.style.TextOverflow
 fun CoordinatorVerificationScreen(
     onNavigateBack: () -> Unit,
     showBackButton: Boolean = true,
-    onBroadcastSos: (() -> Unit)? = null
+    onBroadcastSos: (() -> Unit)? = null,
+    onNavigateToEmergencyDetail: (String) -> Unit = {},
+    onNavigateToChat: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val apiRepo = remember { ApiRepository.getInstance() }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var pendingList by remember { mutableStateOf<List<PendingVerificationItem>>(emptyList()) }
     var searchQuery by remember { mutableStateOf("") }
@@ -81,7 +93,7 @@ fun CoordinatorVerificationScreen(
                 }
                 is NetworkResult.Error -> {
                     isLoading = false
-                    Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                    snackbarHostState.showSnackbar(res.message.ifBlank { "Unable to load queue" })
                 }
                 is NetworkResult.Loading -> {}
             }
@@ -146,6 +158,18 @@ fun CoordinatorVerificationScreen(
     }
 
     Scaffold(
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    actionColor = MaterialTheme.colorScheme.inversePrimary,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+        },
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.background,
@@ -413,11 +437,53 @@ fun CoordinatorVerificationScreen(
                             val id = it.safeDonorId.ifBlank { it.safeResponseId }
                             if (id.isNotBlank()) "${id}_$index" else "p_$index"
                         }) { index, item ->
+                    val shape = segmentedListShape(index, filteredList.size)
+                    val dismissState = rememberSwipeToDismissBoxState(
+                        positionalThreshold = { it * 0.35f },
+                        confirmValueChange = { target ->
+                            if (target == SwipeToDismissBoxValue.StartToEnd) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                selectedItemForVerification = item
+                            }
+                            false // Snap back cleanly; always require 2FA dialog
+                        }
+                    )
+                    SwipeToDismissBox(
+                        state = dismissState,
+                        enableDismissFromStartToEnd = true,
+                        enableDismissFromEndToStart = false,
+                        backgroundContent = {
+                            val direction = dismissState.dismissDirection
+                            val iconScale by animateFloatAsState(
+                                targetValue = if (dismissState.targetValue != SwipeToDismissBoxValue.Settled) 1.08f else 0.92f,
+                                label = "CoordVerifySwipeScale"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(shape)
+                                    .background(if (direction == SwipeToDismissBoxValue.StartToEnd) StatusAvailable.copy(alpha = 0.16f) else Color.Transparent)
+                                    .padding(horizontal = 20.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                if (direction == SwipeToDismissBoxValue.StartToEnd) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.scale(iconScale)
+                                    ) {
+                                        Icon(Icons.Outlined.VerifiedUser, contentDescription = null, tint = StatusAvailable, modifier = Modifier.size(20.dp))
+                                        Text("Verify", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = StatusAvailable)
+                                    }
+                                }
+                            }
+                        }
+                    ) {
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { selectedItemForVerification = item },
-                        shape = segmentedListShape(index, filteredList.size),
+                        shape = shape,
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         shadowElevation = 0.dp
                     ) {
@@ -432,12 +498,12 @@ fun CoordinatorVerificationScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Surface(
-                                        shape = CircleShape,
-                                        color = BrandCrimsonContainer,
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = BrandCrimson,
                                         modifier = Modifier.size(38.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Text(item.safeBloodGroup.ifBlank { "O+" }, fontWeight = FontWeight.ExtraBold, color = BrandCrimson, fontSize = 13.sp)
+                                            Text(item.safeBloodGroup.ifBlank { "O+" }, fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 13.sp)
                                         }
                                     }
                                     Spacer(modifier = Modifier.width(10.dp))
@@ -523,6 +589,20 @@ fun CoordinatorVerificationScreen(
 
                                 Spacer(modifier = Modifier.width(8.dp))
 
+                                if (item.requestId?.isNotBlank() == true) {
+                                    IconButton(
+                                        onClick = { onNavigateToEmergencyDetail(item.requestId) },
+                                        modifier = Modifier.size(30.dp)
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "View SOS", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                                    }
+                                    IconButton(
+                                        onClick = { onNavigateToChat(item.requestId) },
+                                        modifier = Modifier.size(30.dp)
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Outlined.Chat, contentDescription = "Open Chat", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                                    }
+                                }
                                 Button(
                                     onClick = { selectedItemForVerification = item },
                                     colors = ButtonDefaults.buttonColors(containerColor = StatusAvailable),
@@ -536,6 +616,7 @@ fun CoordinatorVerificationScreen(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }

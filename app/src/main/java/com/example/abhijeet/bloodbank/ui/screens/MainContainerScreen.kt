@@ -34,6 +34,7 @@ import com.example.abhijeet.bloodbank.ui.theme.BrandCrimsonContainer
 @Composable
 fun MainContainerScreen(
     onNavigateToEmergencyDetail: (String) -> Unit,
+    onNavigateToChat: (String) -> Unit = {},
     onNavigateToCreateEmergency: () -> Unit,
     onNavigateToNotifications: () -> Unit,
     onNavigateToHistory: () -> Unit,
@@ -229,7 +230,9 @@ fun MainContainerScreen(
                             isCoordinator && !previewDonorHome -> CoordinatorVerificationScreen(
                                 onNavigateBack = { selectedTab = BottomNavTab.Profile },
                                 showBackButton = false,
-                                onBroadcastSos = onNavigateToCreateEmergency
+                                onBroadcastSos = onNavigateToCreateEmergency,
+                                onNavigateToEmergencyDetail = onNavigateToEmergencyDetail,
+                                onNavigateToChat = onNavigateToChat
                             )
                             else -> HomeScreen(
                                 onNavigateToEmergencyDetail = onNavigateToEmergencyDetail,

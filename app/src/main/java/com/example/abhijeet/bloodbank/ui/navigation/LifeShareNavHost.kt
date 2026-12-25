@@ -78,6 +78,7 @@ fun LifeShareNavHost(
         composable(Screen.MainContainer.route) {
             MainContainerScreen(
                 onNavigateToEmergencyDetail = { id -> navController.navigate(Screen.EmergencyDetail.createRoute(id)) },
+                onNavigateToChat = { id -> navController.navigate(Screen.EmergencyChat.createRoute(id)) },
                 onNavigateToCreateEmergency = { navController.navigate(Screen.CreateEmergency.route) },
                 onNavigateToNotifications = { navController.navigate(Screen.NotificationCenter.route) },
                 onNavigateToHistory = { navController.navigate(Screen.DonationHistory.route) },
@@ -178,7 +179,13 @@ fun LifeShareNavHost(
             )
         ) {
             CoordinatorVerificationScreen(
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToEmergencyDetail = { emId ->
+                    navController.navigate(Screen.EmergencyDetail.createRoute(emId))
+                },
+                onNavigateToChat = { emId ->
+                    navController.navigate(Screen.EmergencyChat.createRoute(emId))
+                }
             )
         }
 
