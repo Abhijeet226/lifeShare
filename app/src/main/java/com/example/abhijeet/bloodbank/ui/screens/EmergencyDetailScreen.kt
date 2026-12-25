@@ -250,8 +250,49 @@ fun EmergencyDetailScreen(
     Scaffold(
         bottomBar = {
             val activeEmergency = detailResponse?.emergency
-            val isDonorView = activeEmergency != null && unavailableMessage == null && detailResponse?.isRequester != true
-            if (isDonorView) {
+            val isReqOrCoord = activeEmergency != null && unavailableMessage == null &&
+                (detailResponse?.isRequester == true || currentUser?.isCoordinator == true || currentUser?.isAdmin == true)
+            val isDonorView = activeEmergency != null && unavailableMessage == null && !isReqOrCoord
+            val emStatusUpper = activeEmergency?.status?.uppercase().orEmpty()
+            val isClosedEm = emStatusUpper in setOf("FULFILLED", "COMPLETED", "DONATION_COMPLETED", "CANCELLED", "EXPIRED")
+
+            if (isReqOrCoord && !isClosedEm) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shadowElevation = 0.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { showCancelDialog = true },
+                                modifier = Modifier.height(48.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                enabled = !isActionLoading
+                            ) {
+                                Text("Cancel", color = MaterialTheme.colorScheme.error, maxLines = 1, softWrap = false)
+                            }
+                            Button(
+                                onClick = { showFulfillDialog = true },
+                                modifier = Modifier.weight(1f).height(48.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = StatusAvailable),
+                                enabled = !isActionLoading
+                            ) {
+                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Mark Fulfilled", fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+                }
+            } else if (isDonorView) {
                 val barJourneyState = JourneyState.fromString(detailResponse?.myJourney?.status)
                 if (barJourneyState in listOf(
                         JourneyState.NOTIFIED,
@@ -388,8 +429,19 @@ fun EmergencyDetailScreen(
                     }
 
                     detailResponse?.emergency?.let { em ->
-                        IconButton(onClick = { shareEmergencySos(em) }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.Share, contentDescription = "Share SOS", tint = BrandCrimson)
+                        val topIsReq = detailResponse?.isRequester == true
+                        val topIsCoord = currentUser?.isCoordinator == true || currentUser?.isAdmin == true
+                        val topJourneyStep = JourneyState.fromString(detailResponse?.myJourney?.status).stepNumber
+                        val topCanChat = topIsReq || topIsCoord || topJourneyStep >= 2
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (topCanChat) {
+                                IconButton(onClick = { onNavigateToChat(emergencyId) }, modifier = Modifier.size(48.dp)) {
+                                    Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "Live Chat", tint = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                            IconButton(onClick = { shareEmergencySos(em) }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Default.Share, contentDescription = "Share SOS", tint = BrandCrimson)
+                            }
                         }
                     }
                 }
@@ -1134,12 +1186,24 @@ fun EmergencyDetailScreen(
                                     text = "Responding Donors",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                                 )
-                                Text(
-                                    text = "${donors.size} Active",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = BrandCrimson,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = "${donors.size} Active",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = BrandCrimson,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    FilledTonalButton(
+                                        onClick = { onNavigateToTracking(emergencyId) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                        modifier = Modifier.height(30.dp)
+                                    ) {
+                                        Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(13.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Track Fleet", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                                    }
+                                }
                             }
 
                             if (donors.isEmpty()) {
@@ -1176,9 +1240,9 @@ fun EmergencyDetailScreen(
                                                 modifier = Modifier.weight(1f)
                                             ) {
                                                 Surface(
-                                                    shape = CircleShape,
+                                                    shape = RoundedCornerShape(10.dp),
                                                     color = BrandCrimson,
-                                                    modifier = Modifier.size(40.dp)
+                                                    modifier = Modifier.size(38.dp)
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
                                                         Text(
@@ -1206,23 +1270,17 @@ fun EmergencyDetailScreen(
                                                 }
                                             }
 
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                            if (d.phone.isNotBlank()) {
                                                 IconButton(
-                                                    onClick = { onNavigateToChat(emergencyId) },
-                                                    modifier = Modifier.size(36.dp)
-                                                ) {
-                                                    Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "Chat with Donor", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                                                }
-                                                if (d.phone.isNotBlank()) {
-                                                    IconButton(
-                                                        onClick = {
+                                                    onClick = {
+                                                        try {
                                                             val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${d.phone.trim()}"))
                                                             context.startActivity(intent)
-                                                        },
-                                                        modifier = Modifier.size(36.dp)
-                                                    ) {
-                                                        Icon(Icons.Outlined.Call, contentDescription = "Call Donor", tint = StatusAvailable, modifier = Modifier.size(18.dp))
-                                                    }
+                                                        } catch (_: Exception) {}
+                                                    },
+                                                    modifier = Modifier.size(38.dp)
+                                                ) {
+                                                    Icon(Icons.Outlined.Call, contentDescription = "Call Donor", tint = StatusAvailable, modifier = Modifier.size(18.dp))
                                                 }
                                             }
                                         }
@@ -1233,73 +1291,7 @@ fun EmergencyDetailScreen(
                     }
                 }
 
-                // Tracking / Chat Nav Buttons (Unlocked ONLY for active participants: Requester, Coordinator, or Accepted Donor)
-                if (canAccessLiveOps) {
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            FilledTonalButton(
-                                onClick = { onNavigateToChat(emergencyId) },
-                                modifier = Modifier.weight(1f).height(48.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                    contentColor = MaterialTheme.colorScheme.onSurface
-                                )
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Live Chat", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                            }
-                            FilledTonalButton(
-                                onClick = { onNavigateToTracking(emergencyId) },
-                                modifier = Modifier.weight(1f).height(48.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                    contentColor = MaterialTheme.colorScheme.onSurface
-                                )
-                            ) {
-                                Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Track Fleet", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                            }
-                        }
-                    }
-                }
-
-                if (isRequester || isCoordinator) {
-                    item {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Button(
-                                onClick = { showFulfillDialog = true },
-                                modifier = Modifier.fillMaxWidth().height(50.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = StatusAvailable),
-                                enabled = !isActionLoading
-                            ) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Units Secured / Mark Fulfilled", fontWeight = FontWeight.Bold, color = Color.White)
-                            }
-
-                            TextButton(
-                                onClick = { showCancelDialog = true },
-                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                            ) {
-                                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Cancel Emergency Broadcast", fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
-                }
+                // Duplicate Live Chat / Track Fleet row and stacked Fulfill/Cancel moved to top bar, donor header & sticky bottomBar
             }
             }
         }
