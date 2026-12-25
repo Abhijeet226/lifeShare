@@ -992,7 +992,7 @@ router.get('/coordinator/history', authenticateToken, async (req, res) => {
     }
 
     const DonationHistory = require('../models/DonationHistory');
-    let query = { status: 'COMPLETED' };
+    let query = { status: { $in: ['VERIFIED', 'COMPLETED'] } };
     if (caller.role === 'COORDINATOR' && caller.hospitalId) {
       query.hospitalId = caller.hospitalId;
     }

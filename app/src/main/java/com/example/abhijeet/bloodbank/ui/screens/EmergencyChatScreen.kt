@@ -338,7 +338,7 @@ fun EmergencyChatScreen(
         ) {
             // Offline Warning Strip
             AnimatedVisibility(
-                visible = isOffline,
+                visible = isOffline || offlineQueue.isNotEmpty(),
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically()
             ) {

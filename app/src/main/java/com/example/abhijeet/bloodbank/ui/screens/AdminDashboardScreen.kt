@@ -113,7 +113,7 @@ fun AdminDashboardScreen(
         }
     }
 
-    fun handleAdminEmergencyAction(em: EmergencyRequest, resolve: Boolean) {
+    fun handleAdminEmergencyAction(em: EmergencyRequest, resolve: Boolean, reason: String? = null) {
         val backup = emergencies
         emergencies = emergencies.filterNot { it.id == em.id }
         coroutineScope.launch {
@@ -125,7 +125,7 @@ fun AdminDashboardScreen(
             if (res == SnackbarResult.ActionPerformed) {
                 emergencies = backup
             } else {
-                val apiRes = if (resolve) apiRepo.resolveEmergency(em.id) else apiRepo.cancelEmergency(em.id)
+                val apiRes = if (resolve) apiRepo.resolveEmergency(em.id) else apiRepo.cancelEmergency(em.id, reason)
                 if (apiRes !is NetworkResult.Success) {
                     emergencies = backup
                     snackbarHostState.showSnackbar("Action failed. Please try again.")
@@ -1443,7 +1443,7 @@ fun AdminDashboardScreen(
                     Button(
                         onClick = {
                             emergencyToCancelWithReason = null
-                            handleAdminEmergencyAction(targetEm, resolve = false)
+                            handleAdminEmergencyAction(targetEm, resolve = false, reason = selectedReason)
                         },
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)

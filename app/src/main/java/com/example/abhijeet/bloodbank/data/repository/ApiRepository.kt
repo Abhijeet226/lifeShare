@@ -819,14 +819,19 @@ class ApiRepository private constructor() {
         }
     }
 
-    suspend fun cancelEmergency(emergencyId: String): NetworkResult<String> {
-        val request = Request.Builder()
-            .url("$baseUrl/emergencies/$emergencyId")
-            .delete()
-            .build()
+    suspend fun cancelEmergency(emergencyId: String, reason: String? = null): NetworkResult<String> {
+        val builder = Request.Builder().url("$baseUrl/emergencies/$emergencyId")
+        val request = if (!reason.isNullOrBlank()) {
+            val payload = JsonObject().apply { addProperty("reason", reason.trim()) }
+            builder.delete(payload.toString().toRequestBody(JSON_MEDIA_TYPE)).build()
+        } else {
+            builder.delete().build()
+        }
 
         return when (val res = executeRequest(request)) {
-            is NetworkResult.Success -> NetworkResult.Success("Emergency cancelled successfully")
+            is NetworkResult.Success -> NetworkResult.Success(
+                res.data.get("message")?.asString ?: "Emergency cancelled successfully"
+            )
             is NetworkResult.Error -> res
             is NetworkResult.Loading -> NetworkResult.Loading
         }
