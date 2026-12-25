@@ -1132,8 +1132,10 @@ fun BloodBanksDirectoryDialog(onDismiss: () -> Unit) {
                                         if (bank.contactNumber.isNotBlank()) {
                                             IconButton(
                                                 onClick = {
-                                                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${bank.contactNumber}"))
-                                                    context.startActivity(intent)
+                                                    try {
+                                                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${bank.contactNumber}"))
+                                                        context.startActivity(intent)
+                                                    } catch (_: Exception) {}
                                                 },
                                                 modifier = Modifier.size(40.dp)
                                             ) {
@@ -1142,8 +1144,10 @@ fun BloodBanksDirectoryDialog(onDismiss: () -> Unit) {
                                         }
                                         IconButton(
                                             onClick = {
-                                                val mapUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=${Uri.encode("${bank.name}, ${bank.city}")}")
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, mapUri))
+                                                try {
+                                                    val mapUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=${Uri.encode("${bank.name}, ${bank.city}")}")
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, mapUri))
+                                                } catch (_: Exception) {}
                                             },
                                             modifier = Modifier.size(40.dp)
                                         ) {

@@ -3,6 +3,7 @@ package com.example.abhijeet.bloodbank.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -273,6 +274,34 @@ fun AdminDashboardScreen(
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            fun exportAndShareCsv(path: String, fileName: String, title: String) {
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("Preparing $title...")
+                                    when (val res = apiRepo.downloadAdminCsv(path, fileName, context.cacheDir)) {
+                                        is NetworkResult.Success -> {
+                                            try {
+                                                val uri = FileProvider.getUriForFile(
+                                                    context,
+                                                    "${context.packageName}.fileprovider",
+                                                    res.data
+                                                )
+                                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "text/csv"
+                                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                }
+                                                context.startActivity(Intent.createChooser(shareIntent, "Export $title"))
+                                            } catch (e: Exception) {
+                                                snackbarHostState.showSnackbar("Unable to share CSV: ${e.message}")
+                                            }
+                                        }
+                                        is NetworkResult.Error -> {
+                                            snackbarHostState.showSnackbar(res.message.ifBlank { "Export failed" })
+                                        }
+                                        is NetworkResult.Loading -> {}
+                                    }
+                                }
+                            }
                             Box {
                                 IconButton(onClick = { showExportMenu = true }, modifier = Modifier.size(48.dp)) {
                                     Icon(Icons.Default.Download, contentDescription = "Export CSV", tint = MaterialTheme.colorScheme.primary)
@@ -286,11 +315,7 @@ fun AdminDashboardScreen(
                                         leadingIcon = { Icon(Icons.Outlined.VolunteerActivism, contentDescription = null) },
                                         onClick = {
                                             showExportMenu = false
-                                            try {
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${apiRepo.baseUrl}/admin/export/donations.csv")))
-                                            } catch (_: Exception) {
-                                                Toast.makeText(context, "No browser app found", Toast.LENGTH_SHORT).show()
-                                            }
+                                            exportAndShareCsv("admin/export/donations.csv", "lifeshare_donations.csv", "Donations CSV")
                                         }
                                     )
                                     DropdownMenuItem(
@@ -298,11 +323,7 @@ fun AdminDashboardScreen(
                                         leadingIcon = { Icon(Icons.Outlined.LocalHospital, contentDescription = null) },
                                         onClick = {
                                             showExportMenu = false
-                                            try {
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${apiRepo.baseUrl}/admin/export/hospitals.csv")))
-                                            } catch (_: Exception) {
-                                                Toast.makeText(context, "No browser app found", Toast.LENGTH_SHORT).show()
-                                            }
+                                            exportAndShareCsv("admin/export/hospitals.csv", "lifeshare_hospitals.csv", "Hospitals CSV")
                                         }
                                     )
                                 }
@@ -1465,6 +1486,16 @@ fun AdminDashboardScreen(
             var phone by remember(target.id) { mutableStateOf(target.phone) }
             var syncActive by remember(target.id) { mutableStateOf(false) }
             var isSaving by remember(target.id) { mutableStateOf(false) }
+            var assignedCoords by remember(target.id) { mutableStateOf<List<ApiRepository.HospitalCoordinatorItem>>(emptyList()) }
+            var loadingCoords by remember(target.id) { mutableStateOf(true) }
+
+            LaunchedEffect(target.id) {
+                when (val res = apiRepo.getHospitalCoordinators(target.id)) {
+                    is NetworkResult.Success -> assignedCoords = res.data
+                    else -> {}
+                }
+                loadingCoords = false
+            }
 
             AlertDialog(
                 onDismissRequest = { if (!isSaving) editingHospital = null },
@@ -1507,6 +1538,44 @@ fun AdminDashboardScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                        if (loadingCoords) {
+                            Text("Loading assigned coordinators...", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else if (assignedCoords.isNotEmpty()) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            Text("Assigned Coordinators (${assignedCoords.size})", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            assignedCoords.forEach { coord ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(coord.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                        if (coord.email.isNotBlank()) {
+                                            Text(coord.email, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                        }
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                when (val res = apiRepo.unassignHospitalCoordinator(target.id, coord.id)) {
+                                                    is NetworkResult.Success -> {
+                                                        assignedCoords = assignedCoords.filterNot { it.id == coord.id }
+                                                        snackbarHostState.showSnackbar(res.data)
+                                                    }
+                                                    is NetworkResult.Error -> {
+                                                        Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                                                    }
+                                                    is NetworkResult.Loading -> {}
+                                                }
+                                            }
+                                        }
+                                    ) {
+                                        Text("Unassign", color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
                         }
                     }
                 },

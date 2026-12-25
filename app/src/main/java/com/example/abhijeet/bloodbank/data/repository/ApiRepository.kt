@@ -1594,6 +1594,89 @@ class ApiRepository private constructor() {
         }
     }
 
+    data class HospitalCoordinatorItem(
+        val id: String = "",
+        val name: String = "Coordinator",
+        val email: String = "",
+        val mobile: String = "",
+        val staffId: String = ""
+    )
+
+    suspend fun getHospitalCoordinators(hospitalId: String): NetworkResult<List<HospitalCoordinatorItem>> {
+        val request = Request.Builder().url("$baseUrl/admin/hospitals/$hospitalId/coordinators").get().build()
+        return when (val res = executeRequest(request)) {
+            is NetworkResult.Success -> {
+                val list = mutableListOf<HospitalCoordinatorItem>()
+                val arr = res.data.getAsJsonArray("activeCoordinators")
+                    ?: res.data.getAsJsonArray("coordinators")
+                arr?.forEach { elem ->
+                    if (elem.isJsonObject) {
+                        val obj = elem.asJsonObject
+                        list.add(
+                            HospitalCoordinatorItem(
+                                id = obj.get("_id")?.takeIf { !it.isJsonNull }?.asString
+                                    ?: obj.get("id")?.takeIf { !it.isJsonNull }?.asString
+                                    ?: obj.get("coordinatorId")?.takeIf { !it.isJsonNull }?.asString.orEmpty(),
+                                name = obj.get("name")?.takeIf { !it.isJsonNull }?.asString ?: "Coordinator",
+                                email = obj.get("email")?.takeIf { !it.isJsonNull }?.asString.orEmpty(),
+                                mobile = obj.get("mobile")?.takeIf { !it.isJsonNull }?.asString.orEmpty(),
+                                staffId = obj.get("staffId")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
+                            )
+                        )
+                    }
+                }
+                NetworkResult.Success(list)
+            }
+            is NetworkResult.Error -> res
+            is NetworkResult.Loading -> NetworkResult.Loading
+        }
+    }
+
+    suspend fun unassignHospitalCoordinator(
+        hospitalId: String,
+        coordinatorId: String,
+        reason: String = "Unassigned by Admin"
+    ): NetworkResult<String> {
+        val payload = JsonObject().apply { addProperty("reason", reason) }
+        val request = Request.Builder()
+            .url("$baseUrl/admin/hospitals/$hospitalId/coordinators/$coordinatorId/unassign")
+            .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        return when (val res = executeRequest(request)) {
+            is NetworkResult.Success -> NetworkResult.Success(
+                res.data.get("message")?.asString ?: "Coordinator unassigned."
+            )
+            is NetworkResult.Error -> res
+            is NetworkResult.Loading -> NetworkResult.Loading
+        }
+    }
+
+    suspend fun downloadAdminCsv(
+        path: String,
+        fileName: String,
+        cacheDir: java.io.File
+    ): NetworkResult<java.io.File> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        try {
+            val reqBuilder = Request.Builder().url("$baseUrl/$path").get()
+            tokenProvider?.invoke()?.takeIf { it.isNotBlank() }?.let { tok ->
+                reqBuilder.header("Authorization", "Bearer $tok")
+            }
+            okHttpClient.newCall(reqBuilder.build()).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    return@use NetworkResult.Error("Export failed (HTTP ${resp.code})", resp.code)
+                }
+                val bytes = resp.body?.bytes()
+                    ?: return@use NetworkResult.Error("Empty CSV response")
+                val outDir = java.io.File(cacheDir, "exports").apply { if (!exists()) mkdirs() }
+                val outFile = java.io.File(outDir, fileName)
+                outFile.writeBytes(bytes)
+                NetworkResult.Success(outFile)
+            }
+        } catch (e: Exception) {
+            NetworkResult.Error(e.message ?: "Failed to download CSV")
+        }
+    }
+
     suspend fun getAdminAuditLogs(): NetworkResult<List<AdminAuditLogItem>> {
         val request = Request.Builder().url("$baseUrl/admin/audit-logs").get().build()
         return when (val res = executeRequest(request)) {
