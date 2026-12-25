@@ -30,8 +30,11 @@ import com.example.abhijeet.bloodbank.data.model.*
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
 import com.example.abhijeet.bloodbank.data.repository.DataManager
 import com.example.abhijeet.bloodbank.data.repository.LocationHelper
-import com.example.abhijeet.bloodbank.ui.theme.BrandCrimson
+import androidx.compose.foundation.BorderStroke
+import com.example.abhijeet.bloodbank.ui.components.tonalTextFieldColors
 import com.example.abhijeet.bloodbank.ui.theme.StatusAvailable
+import com.example.abhijeet.bloodbank.ui.theme.heroBlushBorderColor
+import com.example.abhijeet.bloodbank.ui.theme.heroBlushContainerColor
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -212,12 +215,16 @@ fun CreateEmergencyScreen(
                         Button(
                             onClick = { submitSos() },
                             enabled = !isSubmitting,
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson, contentColor = Color.White)
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
                         ) {
                             if (isSubmitting) {
-                                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                                CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text("Broadcasting Alert...", fontWeight = FontWeight.Bold)
                             } else {
@@ -268,14 +275,15 @@ fun CreateEmergencyScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                color = BrandCrimson.copy(alpha = 0.12f)
+                color = heroBlushContainerColor(),
+                border = BorderStroke(0.5.dp, heroBlushBorderColor())
             ) {
                 Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Emergency, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(28.dp))
+                    Icon(Icons.Outlined.Emergency, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
-                        Text("Immediate Donor Broadcast", fontWeight = FontWeight.Bold, color = BrandCrimson)
-                        Text("Notifies voluntary donors matching this blood group within your district.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Immediate Donor Broadcast", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text("Notifies voluntary donors matching this blood group within your district.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -304,14 +312,15 @@ fun CreateEmergencyScreen(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("1. Patient Information", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
 
-                    OutlinedTextField(
+                    TextField(
                         value = patientName,
                         onValueChange = { patientName = it },
                         label = { Text("Patient Full Name") },
-                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                        leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        singleLine = true
+                        shape = RoundedCornerShape(16.dp),
+                        singleLine = true,
+                        colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                     )
                 }
             }
@@ -329,9 +338,10 @@ fun CreateEmergencyScreen(
                         onClick = { showHospitalDialog = true },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandCrimson)
+                        border = BorderStroke(0.5.dp, heroBlushBorderColor()),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                     ) {
-                        Icon(Icons.Default.LocalHospital, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.LocalHospital, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(selectedHospital?.let { "Selected: ${it.name}" } ?: "Select Verified Odisha Hospital")
                     }
@@ -340,7 +350,7 @@ fun CreateEmergencyScreen(
                     if (currentHospital != null) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = StatusAvailable.copy(alpha = 0.15f),
+                            color = StatusAvailable.copy(alpha = 0.14f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -354,57 +364,53 @@ fun CreateEmergencyScreen(
                                     selectedHospital = null
                                     isCityLocked = false
                                 }) {
-                                    Text("Change", color = BrandCrimson)
+                                    Text("Change", color = MaterialTheme.colorScheme.primary)
                                 }
                             }
                         }
                     } else {
-                        OutlinedTextField(
+                        TextField(
                             value = customHospitalName,
                             onValueChange = { customHospitalName = it },
                             label = { Text("Hospital Name (Odisha)") },
-                            leadingIcon = { Icon(Icons.Default.LocalHospital, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Outlined.LocalHospital, contentDescription = null) },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            singleLine = true
+                            shape = RoundedCornerShape(16.dp),
+                            singleLine = true,
+                            colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                         )
 
-                        OutlinedTextField(
+                        TextField(
                             value = hospitalAddress,
                             onValueChange = { hospitalAddress = it },
                             label = { Text("Hospital Address / Ward / Room No.") },
-                            leadingIcon = { Icon(Icons.Default.Place, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Outlined.Place, contentDescription = null) },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            singleLine = true
+                            shape = RoundedCornerShape(16.dp),
+                            singleLine = true,
+                            colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                         )
                     }
 
                     // District / City Picker
                     Box(modifier = Modifier.fillMaxWidth().clickable(enabled = !isCityLocked) { showCityDialog = true }) {
-                        OutlinedTextField(
+                        TextField(
                             value = selectedCity,
                             onValueChange = {},
                             readOnly = true,
                             enabled = false,
                             label = { Text("District / City (Odisha)") },
-                            leadingIcon = { Icon(Icons.Default.LocationCity, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Outlined.LocationCity, contentDescription = null) },
                             trailingIcon = {
                                 if (!isCityLocked) {
                                     Icon(Icons.Default.ArrowDropDown, contentDescription = "Select City")
                                 } else {
-                                    Icon(Icons.Default.Lock, contentDescription = "Locked to Hospital City")
+                                    Icon(Icons.Outlined.Lock, contentDescription = "Locked to Hospital City")
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                                disabledBorderColor = MaterialTheme.colorScheme.outline,
-                                disabledLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            shape = RoundedCornerShape(16.dp),
+                            colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                         )
                     }
 
@@ -515,7 +521,7 @@ fun CreateEmergencyScreen(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("4. Emergency Contact", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
 
-                    OutlinedTextField(
+                    TextField(
                         value = contactDigits,
                         onValueChange = {
                             val clean = it.filter { ch -> ch.isDigit() }
@@ -523,11 +529,12 @@ fun CreateEmergencyScreen(
                         },
                         label = { Text("Contact Phone (for donor coordination)") },
                         prefix = { Text("+91 ", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
-                        leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
+                        leadingIcon = { Icon(Icons.Outlined.Phone, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        singleLine = true
+                        shape = RoundedCornerShape(16.dp),
+                        singleLine = true,
+                        colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                     )
                 }
             }

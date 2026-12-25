@@ -2,7 +2,9 @@ package com.example.abhijeet.bloodbank.ui.screens
 
 import android.app.DatePickerDialog
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -32,8 +34,10 @@ import com.example.abhijeet.bloodbank.data.model.NetworkResult
 import com.example.abhijeet.bloodbank.data.model.UserProfile
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
 import com.example.abhijeet.bloodbank.data.repository.DataManager
-import com.example.abhijeet.bloodbank.ui.theme.BrandCrimson
+import com.example.abhijeet.bloodbank.ui.components.tonalTextFieldColors
 import com.example.abhijeet.bloodbank.ui.theme.StatusAvailable
+import com.example.abhijeet.bloodbank.ui.theme.heroBlushBorderColor
+import com.example.abhijeet.bloodbank.ui.theme.heroBlushContainerColor
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -149,77 +153,96 @@ fun UpdateProfileScreen(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
+                TextField(
                     value = firstName,
                     onValueChange = { firstName = it },
                     label = { Text("First Name") },
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    singleLine = true
+                    shape = RoundedCornerShape(16.dp),
+                    singleLine = true,
+                    colors = tonalTextFieldColors()
                 )
-                OutlinedTextField(
+                TextField(
                     value = lastName,
                     onValueChange = { lastName = it },
                     label = { Text("Last Name") },
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    singleLine = true
+                    shape = RoundedCornerShape(16.dp),
+                    singleLine = true,
+                    colors = tonalTextFieldColors()
                 )
             }
 
             Box(modifier = Modifier.fillMaxWidth().clickable { showDatePicker() }) {
-                OutlinedTextField(
+                TextField(
                     value = dob,
                     onValueChange = {},
                     readOnly = true,
                     enabled = false,
                     label = { Text("Date of Birth") },
-                    leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null) },
-                    trailingIcon = { Icon(Icons.Default.EditCalendar, contentDescription = "Pick Date") },
+                    leadingIcon = { Icon(Icons.Outlined.DateRange, contentDescription = null) },
+                    trailingIcon = { Icon(Icons.Outlined.EditCalendar, contentDescription = "Pick Date") },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                        disabledBorderColor = MaterialTheme.colorScheme.outline,
-                        disabledLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    shape = RoundedCornerShape(16.dp),
+                    colors = tonalTextFieldColors()
                 )
             }
 
-            Text("Gender", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Gender", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Male", "Female", "Other").forEach { g ->
-                    FilterChip(
-                        selected = gender == g,
-                        onClick = { gender = g },
-                        label = { Text(g) },
-                        shape = RoundedCornerShape(12.dp)
-                    )
+                    val selected = gender == g
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { gender = g },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) heroBlushContainerColor() else MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(
+                            0.5.dp,
+                            if (selected) heroBlushBorderColor() else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                        )
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = g,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
 
-            Text("Blood Group", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("A+", "A-", "B+", "B-").forEach { bg ->
-                        FilterChip(
-                            selected = bloodGroup == bg,
-                            onClick = { bloodGroup = bg },
-                            label = { Text(bg, fontWeight = FontWeight.Bold) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("AB+", "AB-", "O+", "O-").forEach { bg ->
-                        FilterChip(
-                            selected = bloodGroup == bg,
-                            onClick = { bloodGroup = bg },
-                            label = { Text(bg, fontWeight = FontWeight.Bold) },
-                            modifier = Modifier.weight(1f)
-                        )
+            Text("Blood Group", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(listOf("A+", "A-", "B+", "B-"), listOf("AB+", "AB-", "O+", "O-")).forEach { rowGroups ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rowGroups.forEach { bg ->
+                            val selected = bloodGroup == bg
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(42.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { bloodGroup = bg },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = if (selected) null else BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = bg,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -230,28 +253,22 @@ fun UpdateProfileScreen(
                     .fillMaxWidth()
                     .clickable { showCityDialog = true }
             ) {
-                OutlinedTextField(
+                TextField(
                     value = city,
                     onValueChange = {},
                     readOnly = true,
                     enabled = false,
                     label = { Text("District / City (Odisha)") },
-                    leadingIcon = { Icon(Icons.Default.LocationCity, contentDescription = null) },
+                    leadingIcon = { Icon(Icons.Outlined.LocationCity, contentDescription = null) },
                     trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = "Select City") },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                        disabledBorderColor = MaterialTheme.colorScheme.outline,
-                        disabledLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    shape = RoundedCornerShape(16.dp),
+                    colors = tonalTextFieldColors()
                 )
             }
 
             // Mobile Number with editable +91 prefix
-            OutlinedTextField(
+            TextField(
                 value = mobileDigits,
                 onValueChange = {
                     val clean = it.filter { ch -> ch.isDigit() }
@@ -261,11 +278,12 @@ fun UpdateProfileScreen(
                 },
                 label = { Text("Mobile Number") },
                 prefix = { Text("+91 ", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
-                leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Outlined.Phone, contentDescription = null) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                singleLine = true
+                shape = RoundedCornerShape(16.dp),
+                singleLine = true,
+                colors = tonalTextFieldColors()
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -313,15 +331,19 @@ fun UpdateProfileScreen(
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                 enabled = !isSaving
             ) {
                 if (isSaving) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
                 } else {
-                    Text("Save Changes", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Save Changes", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -394,11 +416,12 @@ fun UpdatePasswordScreen(
         ) {
             Surface(
                 shape = CircleShape,
-                color = BrandCrimson.copy(alpha = 0.12f),
-                modifier = Modifier.size(60.dp).align(Alignment.CenterHorizontally)
+                color = heroBlushContainerColor(),
+                border = BorderStroke(0.5.dp, heroBlushBorderColor()),
+                modifier = Modifier.size(56.dp).align(Alignment.CenterHorizontally)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.LockReset, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(32.dp))
+                    Icon(Icons.Outlined.LockReset, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
                 }
             }
 
@@ -438,42 +461,45 @@ fun UpdatePasswordScreen(
                 }
             }
 
-            OutlinedTextField(
+            TextField(
                 value = oldPassword,
                 onValueChange = { oldPassword = it },
                 label = { Text("Current Password") },
-                leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Outlined.Key, contentDescription = null) },
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                singleLine = true
+                shape = RoundedCornerShape(16.dp),
+                singleLine = true,
+                colors = tonalTextFieldColors()
             )
 
-            OutlinedTextField(
+            TextField(
                 value = newPassword,
                 onValueChange = { newPassword = it },
                 label = { Text("New Password (Min 6 chars)") },
-                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
                 trailingIcon = {
                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                        Icon(if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff, contentDescription = null)
+                        Icon(if (passwordVisible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, contentDescription = null)
                     }
                 },
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                singleLine = true
+                shape = RoundedCornerShape(16.dp),
+                singleLine = true,
+                colors = tonalTextFieldColors()
             )
 
-            OutlinedTextField(
+            TextField(
                 value = confirmPassword,
                 onValueChange = { confirmPassword = it },
                 label = { Text("Confirm New Password") },
-                leadingIcon = { Icon(Icons.Default.LockReset, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Outlined.LockReset, contentDescription = null) },
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                singleLine = true
+                shape = RoundedCornerShape(16.dp),
+                singleLine = true,
+                colors = tonalTextFieldColors()
             )
 
             // Real-time Match and Strength Indicators
@@ -552,15 +578,19 @@ fun UpdatePasswordScreen(
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                 enabled = !isSubmitting
             ) {
                 if (isSubmitting) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
                 } else {
-                    Text("Update Password", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Update Password", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
                 }
             }
         }

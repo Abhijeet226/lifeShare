@@ -46,6 +46,7 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.example.abhijeet.bloodbank.ui.components.tonalTextFieldColors
 import com.example.abhijeet.bloodbank.ui.theme.*
 import androidx.compose.ui.text.style.TextOverflow
 
@@ -293,11 +294,11 @@ fun CoordinatorVerificationScreen(
                         }
 
                         // Fast Search / PIN Lookup
-                        OutlinedTextField(
+                        TextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
                             placeholder = { Text("Filter by PIN, donor name, or mobile...", fontSize = 13.sp) },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                             trailingIcon = {
                                 if (searchQuery.isNotBlank()) {
                                     IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(28.dp)) {
@@ -307,12 +308,7 @@ fun CoordinatorVerificationScreen(
                             },
                             singleLine = true,
                             shape = RoundedCornerShape(24.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                focusedBorderColor = BrandCrimson,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                            ),
+                            colors = tonalTextFieldColors(MaterialTheme.colorScheme.surfaceContainerLow),
                             modifier = Modifier.fillMaxWidth().height(50.dp)
                         )
 
@@ -483,7 +479,7 @@ fun CoordinatorVerificationScreen(
                         Card(
                             shape = RoundedCornerShape(20.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -810,150 +806,164 @@ fun VerificationActionDialog(
     var isSubmitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(24.dp),
-        title = {
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp)
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = StatusAvailable)
+                Icon(Icons.Outlined.VerifiedUser, contentDescription = null, tint = StatusAvailable)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Certify Blood Donation", fontWeight = FontWeight.Bold)
+                Text("Certify Blood Donation", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
-        },
-        text = {
-            Column(
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = heroBlushContainerColor(),
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, heroBlushBorderColor())
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Donor: ${item.safeDonorName} (${item.safeBloodGroup})", fontWeight = FontWeight.Bold)
+                    Text("Patient: ${item.safePatientName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = if (item.safeHandshakeCode.isNotBlank()) "Expected PIN: ${item.safeHandshakeCode}" else "Expected PIN: None (Use Override)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            errorMessage?.let {
+                Text(text = it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+
+            TextField(
+                value = enteredHandshakeCode,
+                onValueChange = { enteredHandshakeCode = it },
+                label = { Text("Donor 4-Digit Handshake PIN") },
+                leadingIcon = { Icon(Icons.Outlined.Pin, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = tonalTextFieldColors()
+            )
+
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { isOverride = !isOverride }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text("Donor: ${item.safeDonorName} (${item.safeBloodGroup})", fontWeight = FontWeight.Bold)
-                        Text("Patient: ${item.safePatientName}", style = MaterialTheme.typography.bodySmall)
-                        Text(
-                            text = if (item.safeHandshakeCode.isNotBlank()) "Expected PIN: ${item.safeHandshakeCode}" else "Expected PIN: None (Use Override)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = BrandCrimson,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                errorMessage?.let {
-                    Text(text = it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-
-                OutlinedTextField(
-                    value = enteredHandshakeCode,
-                    onValueChange = { enteredHandshakeCode = it },
-                    label = { Text("Donor 4-Digit Handshake PIN") },
-                    leadingIcon = { Icon(Icons.Default.Pin, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { isOverride = !isOverride },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Checkbox(checked = isOverride, onCheckedChange = { isOverride = it })
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Column {
-                        Text("Coordinator Desk Override", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text("Bypass PIN if donor cannot access mobile device", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-                    }
-                }
-
-                OutlinedTextField(
-                    value = doctorName,
-                    onValueChange = { doctorName = it },
-                    label = { Text("Supervising Medical Officer") },
-                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
-                )
-
-                OutlinedTextField(
-                    value = doctorRegNo,
-                    onValueChange = { doctorRegNo = it },
-                    label = { Text("Doctor Medical Registration No.") },
-                    leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
-                )
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Units Donated:", modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                    IconButton(onClick = { if (unitsDonated > 1) unitsDonated-- }) {
-                        Icon(Icons.Default.Remove, contentDescription = "Decrease")
-                    }
-                    Text("$unitsDonated", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    IconButton(onClick = { if (unitsDonated < 4) unitsDonated++ }) {
-                        Icon(Icons.Default.Add, contentDescription = "Increase")
-                    }
+                Checkbox(checked = isOverride, onCheckedChange = { isOverride = it })
+                Spacer(modifier = Modifier.width(4.dp))
+                Column {
+                    Text("Coordinator Desk Override", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Bypass PIN if donor cannot access mobile device", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (doctorName.isBlank() || doctorRegNo.isBlank()) {
-                        errorMessage = "Doctor name and registration number are required"
-                        return@Button
-                    }
-                    if (item.safeDonorId.isBlank() || item.safeRequestId.isBlank()) {
-                        errorMessage = "Invalid donor or emergency record ID."
-                        return@Button
-                    }
-                    isSubmitting = true
-                    coroutineScope.launch {
-                        when (val res = apiRepo.verifyDonation(
-                            emergencyId = item.safeRequestId,
-                            donorId = item.safeDonorId,
-                            doctorName = doctorName.trim(),
-                            doctorRegNo = doctorRegNo.trim(),
-                            units = unitsDonated,
-                            handshakeCode = enteredHandshakeCode.trim(),
-                            isOverride = isOverride
-                        )) {
-                            is NetworkResult.Success -> {
-                                isSubmitting = false
-                                onVerified()
-                            }
-                            is NetworkResult.Error -> {
-                                isSubmitting = false
-                                errorMessage = res.message
-                            }
-                            is NetworkResult.Loading -> {}
+
+            TextField(
+                value = doctorName,
+                onValueChange = { doctorName = it },
+                label = { Text("Supervising Medical Officer") },
+                leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = tonalTextFieldColors()
+            )
+
+            TextField(
+                value = doctorRegNo,
+                onValueChange = { doctorRegNo = it },
+                label = { Text("Doctor Medical Registration No.") },
+                leadingIcon = { Icon(Icons.Outlined.Badge, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = tonalTextFieldColors()
+            )
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Units Donated", modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                FilledTonalIconButton(onClick = { if (unitsDonated > 1) unitsDonated-- }, enabled = unitsDonated > 1) {
+                    Icon(Icons.Default.Remove, contentDescription = "Decrease")
+                }
+                Text("$unitsDonated", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 14.dp))
+                FilledTonalIconButton(onClick = { if (unitsDonated < 4) unitsDonated++ }, enabled = unitsDonated < 4) {
+                    Icon(Icons.Default.Add, contentDescription = "Increase")
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f).height(50.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text("Cancel") }
+                Button(
+                    onClick = {
+                        if (doctorName.isBlank() || doctorRegNo.isBlank()) {
+                            errorMessage = "Doctor name and registration number are required"
+                            return@Button
                         }
+                        if (item.safeDonorId.isBlank() || item.safeRequestId.isBlank()) {
+                            errorMessage = "Invalid donor or emergency record ID."
+                            return@Button
+                        }
+                        isSubmitting = true
+                        coroutineScope.launch {
+                            when (val res = apiRepo.verifyDonation(
+                                emergencyId = item.safeRequestId,
+                                donorId = item.safeDonorId,
+                                doctorName = doctorName.trim(),
+                                doctorRegNo = doctorRegNo.trim(),
+                                units = unitsDonated,
+                                handshakeCode = enteredHandshakeCode.trim(),
+                                isOverride = isOverride
+                            )) {
+                                is NetworkResult.Success -> {
+                                    isSubmitting = false
+                                    onVerified()
+                                }
+                                is NetworkResult.Error -> {
+                                    isSubmitting = false
+                                    errorMessage = res.message
+                                }
+                                is NetworkResult.Loading -> {}
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = StatusAvailable, contentColor = Color.White),
+                    enabled = !isSubmitting,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1.4f).height(50.dp)
+                ) {
+                    if (isSubmitting) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                    } else {
+                        Text("Sign & Certify", fontWeight = FontWeight.Bold)
                     }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = StatusAvailable),
-                enabled = !isSubmitting,
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                if (isSubmitting) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                } else {
-                    Text("Sign & Issue Certificate", color = Color.White)
                 }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -985,114 +995,150 @@ fun OnboardWalkInDonorDialog(
         }
     }
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(24.dp),
-        title = {
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp)
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.PersonAdd, contentDescription = null, tint = BrandCrimson)
+                Icon(Icons.Outlined.PersonAdd, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Onboard Walk-In Donor", fontWeight = FontWeight.Bold)
+                Text("Onboard Walk-In Donor", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                errorMessage?.let {
-                    Text(text = it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
 
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Donor Full Name") },
-                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
-                )
-
-                OutlinedTextField(
-                    value = mobile,
-                    onValueChange = { mobile = it },
-                    label = { Text("Mobile Number (10 Digits)") },
-                    prefix = { Text("+91 ") },
-                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
-                )
-
-                Text("Blood Group", style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("A+", "B+", "O+", "AB+").forEach { bg ->
-                        FilterChip(
-                            selected = bloodGroup == bg,
-                            onClick = { bloodGroup = bg },
-                            label = { Text(bg, fontWeight = FontWeight.Bold) }
-                        )
-                    }
-                }
-
-                Text("Gender", style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Male", "Female", "Other").forEach { g ->
-                        FilterChip(
-                            selected = gender == g,
-                            onClick = { gender = g },
-                            label = { Text(g) }
-                        )
-                    }
-                }
+            errorMessage?.let {
+                Text(text = it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (name.isBlank() || mobile.isBlank()) {
-                        errorMessage = "Donor name and mobile are required"
-                        return@Button
-                    }
-                    isSubmitting = true
-                    coroutineScope.launch {
-                        val cleanMobile = "+91 ${mobile.replace(Regex("[^0-9]"), "")}"
-                        when (val res = apiRepo.onboardWalkInDonor(
-                            name = name.trim(),
-                            mobile = cleanMobile,
-                            bloodGroup = bloodGroup,
-                            cityId = cityId,
-                            gender = gender
-                        )) {
-                            is NetworkResult.Success -> {
-                                isSubmitting = false
-                                onSuccess()
-                            }
-                            is NetworkResult.Error -> {
-                                isSubmitting = false
-                                errorMessage = res.message
-                            }
-                            is NetworkResult.Loading -> {}
+
+            TextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Donor Full Name") },
+                leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = tonalTextFieldColors()
+            )
+
+            TextField(
+                value = mobile,
+                onValueChange = { mobile = it.filter { ch -> ch.isDigit() }.take(10) },
+                label = { Text("Mobile Number (10 Digits)") },
+                prefix = { Text("+91 ") },
+                leadingIcon = { Icon(Icons.Outlined.Phone, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = tonalTextFieldColors()
+            )
+
+            Text("Blood Group", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("A+", "B+", "O+", "AB+").forEach { bg ->
+                    val selected = bloodGroup == bg
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { bloodGroup = bg },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(bg, fontWeight = FontWeight.Bold, color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
                         }
                     }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
-                enabled = !isSubmitting,
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                if (isSubmitting) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                } else {
-                    Text("Enrol & Verify Donor", color = Color.White)
                 }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+
+            Text("Gender", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Male", "Female", "Other").forEach { g ->
+                    val selected = gender == g
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { gender = g },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) heroBlushContainerColor() else MaterialTheme.colorScheme.surfaceContainerLow
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                g,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f).height(50.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text("Cancel") }
+                Button(
+                    onClick = {
+                        if (name.isBlank() || mobile.isBlank()) {
+                            errorMessage = "Donor name and mobile are required"
+                            return@Button
+                        }
+                        isSubmitting = true
+                        coroutineScope.launch {
+                            val cleanMobile = "+91 ${mobile.replace(Regex("[^0-9]"), "")}"
+                            when (val res = apiRepo.onboardWalkInDonor(
+                                name = name.trim(),
+                                mobile = cleanMobile,
+                                bloodGroup = bloodGroup,
+                                cityId = cityId,
+                                gender = gender
+                            )) {
+                                is NetworkResult.Success -> {
+                                    isSubmitting = false
+                                    onSuccess()
+                                }
+                                is NetworkResult.Error -> {
+                                    isSubmitting = false
+                                    errorMessage = res.message
+                                }
+                                is NetworkResult.Loading -> {}
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    enabled = !isSubmitting,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1.4f).height(50.dp)
+                ) {
+                    if (isSubmitting) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
+                    } else {
+                        Text("Enrol Donor", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
-    )
+    }
 }
