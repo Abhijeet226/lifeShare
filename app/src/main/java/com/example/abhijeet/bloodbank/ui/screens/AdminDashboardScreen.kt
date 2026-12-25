@@ -3,7 +3,12 @@ package com.example.abhijeet.bloodbank.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -18,11 +23,16 @@ import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,15 +42,20 @@ import com.example.abhijeet.bloodbank.ui.theme.*
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun AdminDashboardScreen(
     onNavigateBack: () -> Unit,
-    showBackButton: Boolean = true
+    showBackButton: Boolean = true,
+    onNavigateToEmergencyDetail: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val apiRepo = remember { ApiRepository.getInstance() }
+    val dataManager = remember { com.example.abhijeet.bloodbank.data.repository.DataManager.getInstance(context) }
+    val currentAdmin = remember { dataManager.getCurrentUser() }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var selectedTabIndex by remember { mutableStateOf(0) } // 0: Overview, 1: Emergencies, 2: Users, 3: Hospitals & Camps, 4: Audit Logs
 
@@ -50,9 +65,15 @@ fun AdminDashboardScreen(
     var hospitals by remember { mutableStateOf<List<HospitalModel>>(emptyList()) }
     var auditLogs by remember { mutableStateOf<List<AdminAuditLogItem>>(emptyList()) }
 
+    var emergencyFilter by remember { mutableStateOf("ACTIVE") } // ACTIVE, FULFILLED, CANCELLED, ALL
+    var selectedEmergencyIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val isEmergencySelectMode = selectedTabIndex == 1 && selectedEmergencyIds.isNotEmpty()
+    var emergencyToCancelWithReason by remember { mutableStateOf<EmergencyRequest?>(null) }
+
     var userRoleFilter by remember { mutableStateOf("ALL") }
     var userSearchQuery by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
+    var isRefreshing by remember { mutableStateOf(false) }
 
     var showAddHospitalDialog by remember { mutableStateOf(false) }
     var editingHospital by remember { mutableStateOf<HospitalModel?>(null) }
@@ -60,16 +81,18 @@ fun AdminDashboardScreen(
     var removingHospitalImpact by remember { mutableStateOf<ApiRepository.HospitalImpact?>(null) }
     var isLoadingImpact by remember { mutableStateOf(false) }
     var showAddCampDialog by remember { mutableStateOf(false) }
+    var showExportMenu by remember { mutableStateOf(false) }
+    var showOnboardCoordinatorDialog by remember { mutableStateOf(false) }
     var selectedUserForAction by remember { mutableStateOf<AdminUserItem?>(null) }
 
-    fun loadAllData() {
-        isLoading = true
+    fun loadAllData(pullRefresh: Boolean = false) {
+        if (pullRefresh) isRefreshing = true else isLoading = true
         coroutineScope.launch {
             when (val res = apiRepo.getAdminStats()) {
                 is NetworkResult.Success -> stats = res.data
                 else -> {}
             }
-            when (val emRes = apiRepo.getEmergencies()) {
+            when (val emRes = apiRepo.getAdminEmergencies()) {
                 is NetworkResult.Success -> emergencies = emRes.data
                 else -> {}
             }
@@ -86,7 +109,87 @@ fun AdminDashboardScreen(
                 else -> {}
             }
             isLoading = false
+            isRefreshing = false
         }
+    }
+
+    fun handleAdminEmergencyAction(em: EmergencyRequest, resolve: Boolean) {
+        val backup = emergencies
+        emergencies = emergencies.filterNot { it.id == em.id }
+        coroutineScope.launch {
+            val res = snackbarHostState.showSnackbar(
+                message = if (resolve) "Marked ${em.patientName.ifBlank { "SOS" }} fulfilled" else "Cancelled ${em.patientName.ifBlank { "SOS" }}",
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Short
+            )
+            if (res == SnackbarResult.ActionPerformed) {
+                emergencies = backup
+            } else {
+                val apiRes = if (resolve) apiRepo.resolveEmergency(em.id) else apiRepo.cancelEmergency(em.id)
+                if (apiRes !is NetworkResult.Success) {
+                    emergencies = backup
+                    snackbarHostState.showSnackbar("Action failed. Please try again.")
+                } else {
+                    loadAllData(pullRefresh = true)
+                }
+            }
+        }
+    }
+
+    fun handleAdminBatchEmergencies(resolve: Boolean) {
+        val ids = selectedEmergencyIds
+        if (ids.isEmpty()) return
+        val backup = emergencies
+        emergencies = emergencies.filterNot { it.id in ids }
+        selectedEmergencyIds = emptySet()
+        coroutineScope.launch {
+            val res = snackbarHostState.showSnackbar(
+                message = if (resolve) "${ids.size} SOS marked fulfilled" else "${ids.size} SOS cancelled",
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Short
+            )
+            if (res == SnackbarResult.ActionPerformed) {
+                emergencies = backup
+            } else {
+                ids.forEach { id ->
+                    if (resolve) apiRepo.resolveEmergency(id) else apiRepo.cancelEmergency(id)
+                }
+                loadAllData(pullRefresh = true)
+            }
+        }
+    }
+
+    fun handleAdminUserSwipe(user: AdminUserItem, suspend: Boolean) {
+        if (suspend && (user.id == currentAdmin?.id || user.email.equals(currentAdmin?.email, ignoreCase = true))) {
+            coroutineScope.launch { snackbarHostState.showSnackbar("You cannot suspend your own admin account.") }
+            return
+        }
+        val newStatus = if (suspend) "SUSPENDED" else "ACTIVE"
+        val backup = users
+        users = users.map { if (it.id == user.id) it.copy(accountStatus = newStatus) else it }
+        coroutineScope.launch {
+            val res = snackbarHostState.showSnackbar(
+                message = if (suspend) "Suspended ${user.name}" else "Reactivated ${user.name}",
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Short
+            )
+            if (res == SnackbarResult.ActionPerformed) {
+                users = backup
+            } else {
+                val apiRes = apiRepo.updateAdminUserStatus(user.id, newStatus)
+                if (apiRes !is NetworkResult.Success) {
+                    users = backup
+                    snackbarHostState.showSnackbar("Status update failed.")
+                }
+            }
+        }
+    }
+
+    BackHandler(enabled = isEmergencySelectMode) {
+        selectedEmergencyIds = emptySet()
+    }
+    BackHandler(enabled = !isEmergencySelectMode && selectedTabIndex != 0) {
+        selectedTabIndex = 0
     }
 
     LaunchedEffect(userRoleFilter, userSearchQuery) {
@@ -103,8 +206,43 @@ fun AdminDashboardScreen(
     }
 
     Scaffold(
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    actionColor = MaterialTheme.colorScheme.inversePrimary,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+        },
         topBar = {
             Column {
+                if (isEmergencySelectMode) {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                        ),
+                        navigationIcon = {
+                            IconButton(onClick = { selectedEmergencyIds = emptySet() }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear selection")
+                            }
+                        },
+                        title = {
+                            Text("${selectedEmergencyIds.size} selected", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        },
+                        actions = {
+                            IconButton(onClick = { handleAdminBatchEmergencies(resolve = true) }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Outlined.CheckCircle, contentDescription = "Batch fulfill", tint = StatusAvailable)
+                            }
+                            IconButton(onClick = { handleAdminBatchEmergencies(resolve = false) }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Outlined.Cancel, contentDescription = "Batch cancel", tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    )
+                } else {
                 Surface(
                     color = MaterialTheme.colorScheme.background,
                     modifier = Modifier.fillMaxWidth().statusBarsPadding()
@@ -135,18 +273,46 @@ fun AdminDashboardScreen(
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = {
-                                val exportUrl = "${apiRepo.baseUrl}/admin/export/csv"
-                                val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(exportUrl))
-                                context.startActivity(browserIntent)
-                            }, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.Default.Download, contentDescription = "Export CSV", tint = MaterialTheme.colorScheme.primary)
+                            Box {
+                                IconButton(onClick = { showExportMenu = true }, modifier = Modifier.size(48.dp)) {
+                                    Icon(Icons.Default.Download, contentDescription = "Export CSV", tint = MaterialTheme.colorScheme.primary)
+                                }
+                                DropdownMenu(
+                                    expanded = showExportMenu,
+                                    onDismissRequest = { showExportMenu = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Donations CSV") },
+                                        leadingIcon = { Icon(Icons.Outlined.VolunteerActivism, contentDescription = null) },
+                                        onClick = {
+                                            showExportMenu = false
+                                            try {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${apiRepo.baseUrl}/admin/export/donations.csv")))
+                                            } catch (_: Exception) {
+                                                Toast.makeText(context, "No browser app found", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Hospitals CSV") },
+                                        leadingIcon = { Icon(Icons.Outlined.LocalHospital, contentDescription = null) },
+                                        onClick = {
+                                            showExportMenu = false
+                                            try {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${apiRepo.baseUrl}/admin/export/hospitals.csv")))
+                                            } catch (_: Exception) {
+                                                Toast.makeText(context, "No browser app found", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    )
+                                }
                             }
                             IconButton(onClick = { loadAllData() }, modifier = Modifier.size(48.dp)) {
                                 Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                             }
                         }
                     }
+                }
                 }
                 ScrollableTabRow(
                     selectedTabIndex = selectedTabIndex,
@@ -224,6 +390,74 @@ fun AdminDashboardScreen(
                     ) {
                         item {
                             val unverifiedHospitals = hospitals.count { !it.verified }
+                            val unansweredCritical = emergencies.count {
+                                it.isCritical && it.acceptedCount == 0 &&
+                                    it.status.uppercase() !in setOf("FULFILLED", "COMPLETED", "CANCELLED")
+                            }
+                            if (unansweredCritical > 0) {
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            emergencyFilter = "ACTIVE"
+                                            selectedTabIndex = 1
+                                        },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.errorContainer
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                                        Text(
+                                            text = "$unansweredCritical critical SOS with 0 donors responded",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            when (val res = apiRepo.runAdminCooldownScan()) {
+                                                is NetworkResult.Success -> snackbarHostState.showSnackbar(res.data)
+                                                is NetworkResult.Error -> snackbarHostState.showSnackbar(res.message)
+                                                is NetworkResult.Loading -> {}
+                                            }
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f).height(40.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Cooldown Scan", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                                }
+                                FilledTonalButton(
+                                    onClick = { showOnboardCoordinatorDialog = true },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f).height(40.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp)
+                                ) {
+                                    Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Add Coordinator", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
                             if (stats.activeEmergencies > 0 || unverifiedHospitals > 0) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -375,27 +609,141 @@ fun AdminDashboardScreen(
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(bottom = 8.dp)
                             )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            ) {
+                                items(listOf("ACTIVE", "FULFILLED", "CANCELLED", "ALL")) { f ->
+                                    FilterChip(
+                                        selected = emergencyFilter == f,
+                                        onClick = { emergencyFilter = f },
+                                        label = {
+                                            Text(
+                                                f.lowercase().replaceFirstChar { it.uppercase() },
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                }
+                            }
                         }
 
-                        if (emergencies.isEmpty()) {
+                        val filteredEmergencies = emergencies.filter { em ->
+                            val st = em.status.uppercase()
+                            when (emergencyFilter) {
+                                "ACTIVE" -> st !in setOf("FULFILLED", "COMPLETED", "DONATION_COMPLETED", "CANCELLED", "EXPIRED")
+                                "FULFILLED" -> st in setOf("FULFILLED", "COMPLETED", "DONATION_COMPLETED")
+                                "CANCELLED" -> st in setOf("CANCELLED", "EXPIRED")
+                                else -> true
+                            }
+                        }
+
+                        if (filteredEmergencies.isEmpty()) {
                             item {
                                 Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                                    Text("No Active Emergency SOS Requests", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("No matching emergency SOS requests", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         } else {
-                            itemsIndexed(emergencies, key = { index, em -> if (em.id.isNotBlank()) "${em.id}_$index" else "em_$index" }) { index, em ->
+                            itemsIndexed(filteredEmergencies, key = { index, em -> if (em.id.isNotBlank()) "${emergencyFilter}_${em.id}_$index" else "em_$index" }) { index, em ->
                                 val statusUpper = em.status.uppercase()
+                                val isClosed = statusUpper in setOf("FULFILLED", "COMPLETED", "DONATION_COMPLETED", "CANCELLED", "EXPIRED")
+                                val isSelected = em.id in selectedEmergencyIds
+                                val shape = segmentedListShape(index, filteredEmergencies.size)
                                 val statusColor = when (statusUpper) {
                                     "FULFILLED", "COMPLETED" -> StatusAvailable
                                     "ACCEPTED", "RESPONDED" -> MaterialTheme.colorScheme.primary
                                     "CANCELLED" -> MaterialTheme.colorScheme.error
                                     else -> BrandCrimson
                                 }
+                                val dismissState = rememberSwipeToDismissBoxState(
+                                    positionalThreshold = { it * 0.35f },
+                                    confirmValueChange = { target ->
+                                        when (target) {
+                                            SwipeToDismissBoxValue.StartToEnd -> {
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                handleAdminEmergencyAction(em, resolve = true)
+                                                true
+                                            }
+                                            SwipeToDismissBoxValue.EndToStart -> {
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                handleAdminEmergencyAction(em, resolve = false)
+                                                true
+                                            }
+                                            SwipeToDismissBoxValue.Settled -> false
+                                        }
+                                    }
+                                )
+                                SwipeToDismissBox(
+                                    state = dismissState,
+                                    enableDismissFromStartToEnd = !isClosed && !isEmergencySelectMode,
+                                    enableDismissFromEndToStart = !isClosed && !isEmergencySelectMode,
+                                    backgroundContent = {
+                                        val direction = dismissState.dismissDirection
+                                        val isStartToEnd = direction == SwipeToDismissBoxValue.StartToEnd
+                                        val bgColor = when (direction) {
+                                            SwipeToDismissBoxValue.StartToEnd -> StatusAvailable.copy(alpha = 0.18f)
+                                            SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.errorContainer
+                                            SwipeToDismissBoxValue.Settled -> Color.Transparent
+                                        }
+                                        val tint = if (isStartToEnd) StatusAvailable else MaterialTheme.colorScheme.onErrorContainer
+                                        val icon = if (isStartToEnd) Icons.Outlined.CheckCircle else Icons.Outlined.Cancel
+                                        val label = if (isStartToEnd) "Fulfill" else "Cancel"
+                                        val iconScale by animateFloatAsState(
+                                            targetValue = if (dismissState.targetValue != SwipeToDismissBoxValue.Settled) 1.08f else 0.92f,
+                                            label = "AdminSosSwipeScale"
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(shape)
+                                                .background(bgColor)
+                                                .padding(horizontal = 20.dp),
+                                            contentAlignment = if (isStartToEnd) Alignment.CenterStart else Alignment.CenterEnd
+                                        ) {
+                                            if (direction != SwipeToDismissBoxValue.Settled) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    modifier = Modifier.scale(iconScale)
+                                                ) {
+                                                    if (isStartToEnd) {
+                                                        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                                                        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = tint)
+                                                    } else {
+                                                        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = tint)
+                                                        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                ) {
                                 Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = segmentedListShape(index, emergencies.size),
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(shape)
+                                        .combinedClickable(
+                                            onClick = {
+                                                if (isEmergencySelectMode) {
+                                                    selectedEmergencyIds = if (isSelected) selectedEmergencyIds - em.id else selectedEmergencyIds + em.id
+                                                } else if (em.id.isNotBlank()) {
+                                                    onNavigateToEmergencyDetail(em.id)
+                                                }
+                                            },
+                                            onLongClick = {
+                                                if (!isClosed) {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    selectedEmergencyIds = if (isSelected) selectedEmergencyIds - em.id else selectedEmergencyIds + em.id
+                                                }
+                                            }
+                                        ),
+                                    shape = shape,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else MaterialTheme.colorScheme.surfaceContainerLow,
                                     shadowElevation = 0.dp
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
@@ -472,36 +820,17 @@ fun AdminDashboardScreen(
                                                 fontWeight = FontWeight.Medium
                                             )
 
-                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                if (statusUpper != "FULFILLED" && statusUpper != "CANCELLED") {
-                                                    FilledTonalButton(
-                                                        onClick = {
-                                                            coroutineScope.launch {
-                                                                apiRepo.resolveEmergency(em.id)
-                                                                loadAllData()
-                                                            }
-                                                        },
-                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                                                        modifier = Modifier.height(28.dp)
-                                                    ) {
-                                                        Text("Fulfill", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                                    }
-                                                    OutlinedButton(
-                                                        onClick = {
-                                                            coroutineScope.launch {
-                                                                apiRepo.cancelEmergency(em.id)
-                                                                loadAllData()
-                                                            }
-                                                        },
-                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                                                        modifier = Modifier.height(28.dp)
-                                                    ) {
-                                                        Text("Cancel", fontSize = 11.sp, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                                                    }
+                                            if (!isClosed) {
+                                                TextButton(
+                                                    onClick = { emergencyToCancelWithReason = em },
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                                ) {
+                                                    Text("Cancel reason", fontSize = 11.sp, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                                                 }
                                             }
                                         }
                                     }
+                                }
                                 }
                             }
                         }
@@ -552,11 +881,80 @@ fun AdminDashboardScreen(
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             itemsIndexed(users, key = { index, u -> if (u.id.isNotBlank()) "${u.id}_$index" else "au_$index" }) { index, user ->
+                                val shape = segmentedListShape(index, users.size)
+                                val isSuspendedUser = user.accountStatus.equals("SUSPENDED", ignoreCase = true) || user.accountStatus.equals("BLOCKED", ignoreCase = true)
+                                val userDismiss = rememberSwipeToDismissBoxState(
+                                    positionalThreshold = { it * 0.35f },
+                                    confirmValueChange = { target ->
+                                        when (target) {
+                                            SwipeToDismissBoxValue.StartToEnd -> {
+                                                if (isSuspendedUser) {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    handleAdminUserSwipe(user, suspend = false)
+                                                }
+                                                false
+                                            }
+                                            SwipeToDismissBoxValue.EndToStart -> {
+                                                if (!isSuspendedUser) {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    handleAdminUserSwipe(user, suspend = true)
+                                                }
+                                                false
+                                            }
+                                            SwipeToDismissBoxValue.Settled -> false
+                                        }
+                                    }
+                                )
+                                SwipeToDismissBox(
+                                    state = userDismiss,
+                                    enableDismissFromStartToEnd = isSuspendedUser,
+                                    enableDismissFromEndToStart = !isSuspendedUser,
+                                    backgroundContent = {
+                                        val direction = userDismiss.dismissDirection
+                                        val isStartToEnd = direction == SwipeToDismissBoxValue.StartToEnd
+                                        val bgColor = when (direction) {
+                                            SwipeToDismissBoxValue.StartToEnd -> StatusAvailable.copy(alpha = 0.18f)
+                                            SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.errorContainer
+                                            SwipeToDismissBoxValue.Settled -> Color.Transparent
+                                        }
+                                        val tint = if (isStartToEnd) StatusAvailable else MaterialTheme.colorScheme.onErrorContainer
+                                        val icon = if (isStartToEnd) Icons.Outlined.CheckCircle else Icons.Outlined.Block
+                                        val label = if (isStartToEnd) "Reactivate" else "Suspend"
+                                        val iconScale by animateFloatAsState(
+                                            targetValue = if (userDismiss.targetValue != SwipeToDismissBoxValue.Settled) 1.08f else 0.92f,
+                                            label = "AdminUserSwipeScale"
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(shape)
+                                                .background(bgColor)
+                                                .padding(horizontal = 20.dp),
+                                            contentAlignment = if (isStartToEnd) Alignment.CenterStart else Alignment.CenterEnd
+                                        ) {
+                                            if (direction != SwipeToDismissBoxValue.Settled) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    modifier = Modifier.scale(iconScale)
+                                                ) {
+                                                    if (isStartToEnd) {
+                                                        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                                                        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = tint)
+                                                    } else {
+                                                        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = tint)
+                                                        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                ) {
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { selectedUserForAction = user },
-                                    shape = segmentedListShape(index, users.size),
+                                    shape = shape,
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                                     shadowElevation = 0.dp
                                 ) {
@@ -655,6 +1053,7 @@ fun AdminDashboardScreen(
                                         }
                                     }
                                 }
+                                }
                             }
                         }
                     }
@@ -691,13 +1090,23 @@ fun AdminDashboardScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            modifier = Modifier.size(38.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Outlined.LocalHospital, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.width(10.dp))
                                         Text(
                                             text = h.name,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false)
+                                            modifier = Modifier.weight(1f)
                                         )
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             if (!h.isActive) {
@@ -925,6 +1334,127 @@ fun AdminDashboardScreen(
                 onCreated = {
                     showAddHospitalDialog = false
                     loadAllData()
+                }
+            )
+        }
+
+        if (showOnboardCoordinatorDialog) {
+            var cName by remember { mutableStateOf("") }
+            var cEmail by remember { mutableStateOf("") }
+            var cMobile by remember { mutableStateOf("") }
+            var cStaffId by remember { mutableStateOf("") }
+            var cHospital by remember { mutableStateOf(hospitals.firstOrNull { it.isActive }) }
+            var cExpanded by remember { mutableStateOf(false) }
+            var isOnboarding by remember { mutableStateOf(false) }
+
+            AlertDialog(
+                onDismissRequest = { if (!isOnboarding) showOnboardCoordinatorDialog = false },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(24.dp),
+                title = { Text("Onboard Coordinator", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = cName, onValueChange = { cName = it }, label = { Text("Full Name") }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = cEmail, onValueChange = { cEmail = it }, label = { Text("Official Email") }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = cMobile, onValueChange = { cMobile = it }, label = { Text("Mobile Number") }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = cStaffId, onValueChange = { cStaffId = it }, label = { Text("Hospital Staff ID") }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        ExposedDropdownMenuBox(expanded = cExpanded, onExpandedChange = { cExpanded = !cExpanded }) {
+                            OutlinedTextField(
+                                value = cHospital?.name ?: "Select Hospital",
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Assigned Hospital") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = cExpanded) },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                            )
+                            ExposedDropdownMenu(expanded = cExpanded, onDismissRequest = { cExpanded = false }) {
+                                hospitals.filter { it.isActive }.forEach { h ->
+                                    DropdownMenuItem(text = { Text(h.name, fontSize = 13.sp) }, onClick = { cHospital = h; cExpanded = false })
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = !isOnboarding && cName.isNotBlank() && cEmail.isNotBlank() && cHospital != null,
+                        onClick = {
+                            isOnboarding = true
+                            coroutineScope.launch {
+                                when (val res = apiRepo.onboardAdminCoordinator(cName, cEmail, cMobile, cHospital?.id.orEmpty(), cStaffId)) {
+                                    is NetworkResult.Success -> {
+                                        showOnboardCoordinatorDialog = false
+                                        snackbarHostState.showSnackbar(res.data)
+                                        loadAllData()
+                                    }
+                                    is NetworkResult.Error -> Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                                    is NetworkResult.Loading -> {}
+                                }
+                                isOnboarding = false
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+                    ) {
+                        Text(if (isOnboarding) "Onboarding..." else "Onboard", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(enabled = !isOnboarding, onClick = { showOnboardCoordinatorDialog = false }) { Text("Cancel") }
+                }
+            )
+        }
+
+        emergencyToCancelWithReason?.let { targetEm ->
+            val reasons = listOf("Duplicate SOS", "Fulfilled externally", "Invalid / Fraud", "Hospital request")
+            var selectedReason by remember(targetEm.id) { mutableStateOf(reasons.first()) }
+            AlertDialog(
+                onDismissRequest = { emergencyToCancelWithReason = null },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(24.dp),
+                icon = { Icon(Icons.Outlined.Cancel, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                title = { Text("Cancel SOS Broadcast", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "Select a reason for cancelling ${targetEm.patientName.ifBlank { "this request" }}:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        reasons.forEach { reason ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { selectedReason = reason }
+                                    .padding(vertical = 6.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(selected = selectedReason == reason, onClick = { selectedReason = reason })
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(reason, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            emergencyToCancelWithReason = null
+                            handleAdminEmergencyAction(targetEm, resolve = false)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Text("Confirm Cancel", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { emergencyToCancelWithReason = null }) {
+                        Text("Keep active")
+                    }
                 }
             )
         }

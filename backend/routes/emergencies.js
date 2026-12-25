@@ -1214,7 +1214,11 @@ router.post('/:id/verify-donation', authenticateToken, async (req, res) => {
     }
     await emergency.save();
 
-    // 10. Update Donor: lastDonationDate, donationsCount, Karma & Badges
+    // 10. Update Donor: auto-verify on first verified donation, lastDonationDate, donationsCount, Karma & Badges
+    donor.verificationStatus = 'DONOR_VERIFIED';
+    if (!donor.verifiedAt) {
+      donor.verifiedAt = donationDate;
+    }
     donor.lastDonationDate = donationDate;
     const newCount = (donor.donationsCount || 0) + 1;
     donor.donationsCount = newCount;
@@ -1366,10 +1370,10 @@ router.delete('/:id', authenticateToken, async (req, res) => {
     emergency.cancelledReason = resolutionReason;
     await emergency.save();
 
-    // Safely release any responding/en-route donors so their availability is immediately restored
+    // Safely release any responding/en-route/arrived donors so their availability is immediately restored
     const activeResponses = await EmergencyResponse.find({
       $or: [{ requestId: emergency._id }, { emergencyRequestId: emergency._id }],
-      status: { $in: ['ACCEPTED', 'TRAVELLING', 'NOTIFIED'] }
+      status: { $in: ['NOTIFIED', 'VIEWED', 'ACCEPTED', 'TRAVELLING', 'ARRIVED'] }
     });
 
     for (const resp of activeResponses) {
@@ -1405,7 +1409,119 @@ router.delete('/:id', authenticateToken, async (req, res) => {
 
     res.json({
       success: true,
-      message: 'Emergency request resolved successfully. Responding donors have been notified and released.'
+      message: 'Emergency request resolved successfully. Responding donors have been notified and released.',
+      releasedDonors: activeResponses.length
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// POST /api/emergencies/:id/resolve - Mark fulfilled & safely release/notify responding, en-route, or arrived donors
+router.post('/:id/resolve', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid Emergency ID' });
+    }
+
+    const emergency = await EmergencyRequest.findById(id);
+    if (!emergency) {
+      return res.status(404).json({ success: false, message: 'Emergency request not found' });
+    }
+
+    const callerId = req.user.id;
+    const callerEmail = (req.user.email || '').toLowerCase();
+    const isOwner =
+      (emergency.requester && emergency.requester.toString() === callerId) ||
+      (emergency.postedBy && emergency.postedBy.toLowerCase() === callerEmail);
+    const isPrivileged = req.user.role === 'ADMIN' || req.user.role === 'COORDINATOR';
+
+    if (!isOwner && !isPrivileged) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: You do not have permission to fulfill this emergency request.'
+      });
+    }
+
+    const reason = (req.body && req.body.reason) || 'Fulfilled - Required blood units secured successfully.';
+    const actorRole = req.user.role === 'ADMIN' ? 'ADMIN' : (req.user.role === 'COORDINATOR' ? 'COORDINATOR' : 'REQUESTER');
+
+    emergency.status = 'FULFILLED';
+    emergency.isFulfilled = true;
+    emergency.fulfilledAt = emergency.fulfilledAt || new Date();
+    emergency.cancelledBy = req.user.id;
+    emergency.cancelledByRole = actorRole === 'COORDINATOR' ? 'ADMIN' : actorRole;
+    emergency.cancelledReason = reason;
+    await emergency.save();
+
+    // Release ALL active/en-route/arrived donors cleanly & notify committed ones immediately
+    const activeResponses = await EmergencyResponse.find({
+      $or: [{ requestId: emergency._id }, { emergencyRequestId: emergency._id }],
+      status: { $in: ['NOTIFIED', 'VIEWED', 'ACCEPTED', 'TRAVELLING', 'ARRIVED'] }
+    });
+
+    let notifiedCommitted = 0;
+    for (const resp of activeResponses) {
+      const wasCommitted = ['ACCEPTED', 'TRAVELLING', 'ARRIVED'].includes(resp.status);
+      resp.status = 'CANCELLED';
+      resp.cancelledAt = new Date();
+      resp.cancellationReason = `Emergency fulfilled: ${reason}`;
+      await resp.save();
+
+      if (resp.donorId) {
+        await User.findByIdAndUpdate(resp.donorId, { isAvailable: true });
+        if (wasCommitted) {
+          notifiedCommitted++;
+          await notificationService.sendToUser(resp.donorId, {
+            notificationType: 'EMERGENCY_RESOLVED',
+            collapseKey: `emergency_${emergency._id}`,
+            title: '✅ Emergency Fulfilled — Thank You!',
+            body: `The blood requirement for ${emergency.patientName || 'this patient'} at ${emergency.hospital || 'the hospital'} has been fulfilled. You don't need to travel further — your availability has been restored.`,
+            data: {
+              requestId: emergency._id.toString(),
+              emergencyId: emergency._id.toString(),
+              status: 'FULFILLED'
+            }
+          });
+        }
+      }
+    }
+
+    // Post system message into coordination chat room
+    const ChatMessage = require('../models/ChatMessage');
+    await ChatMessage.create({
+      emergencyRequestId: emergency._id,
+      senderId: req.user.id,
+      senderName: 'LifeShare Coordination',
+      senderRole: actorRole === 'ADMIN' ? 'ADMIN' : 'COORDINATOR',
+      messageType: 'STATUS_CHANGE',
+      messageText: notifiedCommitted > 0
+        ? `✅ Emergency marked FULFILLED. ${notifiedCommitted} responding donor(s) notified and availability restored.`
+        : `✅ Emergency marked FULFILLED. All required blood units secured.`
+    });
+
+    logAuditEvent({
+      actorId: req.user.id,
+      actorRole,
+      action: 'EMERGENCY_FULFILLED',
+      entityType: 'EmergencyRequest',
+      entityId: emergency._id,
+      metadata: {
+        patientName: emergency.patientName,
+        hospital: emergency.hospital,
+        releasedDonors: activeResponses.length,
+        notifiedCommitted
+      }
+    });
+
+    res.json({
+      success: true,
+      message: notifiedCommitted > 0
+        ? `Emergency fulfilled! ${notifiedCommitted} responding donor(s) notified and released.`
+        : 'Emergency resolved and marked as fulfilled.',
+      releasedDonors: activeResponses.length,
+      notifiedDonors: notifiedCommitted
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

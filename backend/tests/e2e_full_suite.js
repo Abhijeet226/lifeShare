@@ -497,6 +497,8 @@ async function test(name, fn) {
         createdDonationIds.push(new mongoose.Types.ObjectId(okVerify.body.donation._id));
       }
       assert.ok(okVerify.body.certificateId, 'Expected certificateId');
+      const verifiedDonor = await User.findById(donorUser._id);
+      assert.strictEqual(verifiedDonor.verificationStatus, 'DONOR_VERIFIED', 'Donor should be auto-verified after donation');
     });
 
     // 13. Safe Hospital Edit, Impact Check, Archive, Restore & Delete Guards
@@ -608,6 +610,49 @@ async function test(name, fn) {
       assert.strictEqual(r2.status, 400);
       const r3 = await request(baseUrl, 'POST', '/api/emergencies/invalid-id/respond', { token: donorToken, body: { action: 'ACCEPTED' } });
       assert.strictEqual(r3.status, 400);
+    });
+
+    // 15. Resolve/Fulfill Emergency Releases & Notifies En-Route Donor
+    await test('POST /resolve fulfills emergency, releases TRAVELLING donor, restores availability, and notifies donor', async () => {
+      await User.findByIdAndUpdate(donorUser._id, { accountStatus: 'ACTIVE', isDeleted: false, isAvailable: true, lastDonationDate: null });
+      const emRes = await EmergencyRequest.create({
+        requester: coordUser._id,
+        postedBy: coordUser.email,
+        patientName: `${TAG} Resolve Patient`,
+        bloodGroup: 'O+',
+        unitsRequired: 1,
+        hospital: 'AIIMS Bhubaneswar',
+        contactNumber: '9990004444',
+        urgency: 'CRITICAL',
+        status: 'SEARCHING'
+      });
+      createdEmergencyIds.push(emRes._id);
+
+      await request(baseUrl, 'POST', `/api/emergencies/${emRes._id}/respond`, {
+        token: donorToken, body: { action: 'ACCEPTED' }
+      });
+      await request(baseUrl, 'POST', `/api/emergencies/${emRes._id}/respond`, {
+        token: donorToken, body: { action: 'TRAVELLING' }
+      });
+
+      const resolveOut = await request(baseUrl, 'POST', `/api/emergencies/${emRes._id}/resolve`, {
+        token: adminToken, body: { reason: 'E2E fulfilled test' }
+      });
+      assert.strictEqual(resolveOut.status, 200, `Resolve failed: ${resolveOut.raw}`);
+      assert.strictEqual(resolveOut.body.notifiedDonors, 1);
+
+      const reloadedEm = await EmergencyRequest.findById(emRes._id);
+      assert.strictEqual(reloadedEm.status, 'FULFILLED');
+      assert.strictEqual(reloadedEm.isFulfilled, true);
+
+      const reloadedDonor = await User.findById(donorUser._id);
+      assert.strictEqual(reloadedDonor.isAvailable, true);
+
+      const notif = await Notification.findOne({ userId: donorUser._id, type: 'EMERGENCY_RESOLVED' });
+      assert.ok(notif, 'Expected EMERGENCY_RESOLVED notification for en-route donor');
+
+      const chatMsg = await ChatMessage.findOne({ emergencyRequestId: emRes._id, messageType: 'STATUS_CHANGE' });
+      assert.ok(chatMsg, 'Expected STATUS_CHANGE message in chat room');
     });
 
   } finally {

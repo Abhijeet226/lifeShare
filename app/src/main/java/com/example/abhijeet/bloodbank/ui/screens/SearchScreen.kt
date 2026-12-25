@@ -361,10 +361,10 @@ fun SearchScreen() {
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // Left: Circular Blood Group Badge
+                                // Left: Minimal rounded-square Blood Group Badge
                                 Surface(
-                                    modifier = Modifier.size(44.dp),
-                                    shape = CircleShape,
+                                    modifier = Modifier.size(38.dp),
+                                    shape = RoundedCornerShape(10.dp),
                                     color = BrandCrimson
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {

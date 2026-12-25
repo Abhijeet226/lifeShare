@@ -837,12 +837,39 @@ class ApiRepository private constructor() {
             addProperty("reason", "Fulfilled - Required blood units secured successfully.")
         }
         val request = Request.Builder()
-            .url("$baseUrl/emergencies/$emergencyId/cancel")
+            .url("$baseUrl/emergencies/$emergencyId/resolve")
             .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
 
         return when (val res = executeRequest(request)) {
-            is NetworkResult.Success -> NetworkResult.Success("Emergency resolved and marked as fulfilled")
+            is NetworkResult.Success -> NetworkResult.Success(
+                res.data.get("message")?.asString ?: "Emergency resolved and marked as fulfilled"
+            )
+            is NetworkResult.Error -> res
+            is NetworkResult.Loading -> NetworkResult.Loading
+        }
+    }
+
+    suspend fun getAdminEmergencies(): NetworkResult<List<EmergencyRequest>> {
+        val request = Request.Builder().url("$baseUrl/admin/emergencies").get().build()
+        return when (val res = executeRequest(request)) {
+            is NetworkResult.Success -> {
+                val json = res.data
+                val list = mutableListOf<EmergencyRequest>()
+                val arr = when {
+                    json.has("emergencies") && json.get("emergencies").isJsonArray -> json.getAsJsonArray("emergencies")
+                    json.has("requests") && json.get("requests").isJsonArray -> json.getAsJsonArray("requests")
+                    else -> null
+                }
+                arr?.forEach { elem ->
+                    if (elem.isJsonObject) {
+                        try {
+                            list.add(normalizeEmergency(gson.fromJson(elem, EmergencyRequest::class.java)))
+                        } catch (_: Exception) {}
+                    }
+                }
+                NetworkResult.Success(list)
+            }
             is NetworkResult.Error -> res
             is NetworkResult.Loading -> NetworkResult.Loading
         }
@@ -1440,6 +1467,62 @@ class ApiRepository private constructor() {
             .build()
         return when (val res = executeRequest(request)) {
             is NetworkResult.Success -> NetworkResult.Success(res.data.get("message")?.asString ?: if (archiveOnly) "Hospital archived" else "Hospital deleted")
+            is NetworkResult.Error -> res
+            is NetworkResult.Loading -> NetworkResult.Loading
+        }
+    }
+
+    suspend fun runAdminCooldownScan(): NetworkResult<String> {
+        val request = Request.Builder()
+            .url("$baseUrl/admin/cooldown-scan")
+            .post("{}".toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        return when (val res = executeRequest(request)) {
+            is NetworkResult.Success -> NetworkResult.Success(
+                res.data.get("message")?.asString ?: "Cooldown scan completed."
+            )
+            is NetworkResult.Error -> res
+            is NetworkResult.Loading -> NetworkResult.Loading
+        }
+    }
+
+    suspend fun updateAdminUserVerification(userId: String, verificationStatus: String): NetworkResult<String> {
+        val payload = JsonObject().apply { addProperty("verificationStatus", verificationStatus) }
+        val request = Request.Builder()
+            .url("$baseUrl/admin/users/$userId/verification")
+            .patch(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        return when (val res = executeRequest(request)) {
+            is NetworkResult.Success -> NetworkResult.Success(
+                res.data.get("message")?.asString ?: "Verification status updated."
+            )
+            is NetworkResult.Error -> res
+            is NetworkResult.Loading -> NetworkResult.Loading
+        }
+    }
+
+    suspend fun onboardAdminCoordinator(
+        name: String,
+        email: String,
+        mobile: String,
+        hospitalId: String,
+        staffId: String
+    ): NetworkResult<String> {
+        val payload = JsonObject().apply {
+            addProperty("name", name.trim())
+            addProperty("email", email.trim())
+            addProperty("mobile", mobile.trim())
+            addProperty("hospitalId", hospitalId)
+            addProperty("staffId", staffId.trim())
+        }
+        val request = Request.Builder()
+            .url("$baseUrl/admin/coordinators/onboard")
+            .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        return when (val res = executeRequest(request)) {
+            is NetworkResult.Success -> NetworkResult.Success(
+                res.data.get("message")?.asString ?: "Coordinator onboarded."
+            )
             is NetworkResult.Error -> res
             is NetworkResult.Loading -> NetworkResult.Loading
         }

@@ -223,7 +223,8 @@ fun MainContainerScreen(
                         BottomNavTab.Home -> when {
                             isAdmin && !previewDonorHome -> AdminDashboardScreen(
                                 onNavigateBack = { selectedTab = BottomNavTab.Profile },
-                                showBackButton = false
+                                showBackButton = false,
+                                onNavigateToEmergencyDetail = onNavigateToEmergencyDetail
                             )
                             isCoordinator && !previewDonorHome -> CoordinatorVerificationScreen(
                                 onNavigateBack = { selectedTab = BottomNavTab.Profile },

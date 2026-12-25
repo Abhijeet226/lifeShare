@@ -190,7 +190,10 @@ fun LifeShareNavHost(
             )
         ) {
             AdminDashboardScreen(
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToEmergencyDetail = { emId ->
+                    navController.navigate(Screen.EmergencyDetail.createRoute(emId))
+                }
             )
         }
 

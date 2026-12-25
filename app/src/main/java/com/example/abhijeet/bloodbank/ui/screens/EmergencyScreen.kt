@@ -504,11 +504,11 @@ fun EmergencyItemCard(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left: Circular Blood Group Badge (Gmail Expressive style)
+            // Left: Minimal rounded-square Blood Group Badge
             Surface(
-                shape = CircleShape,
+                shape = RoundedCornerShape(10.dp),
                 color = BrandCrimson,
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(38.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
