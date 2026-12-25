@@ -136,9 +136,9 @@ fun CoordinatorVerificationScreen(
             }
             if (matchedItem != null) {
                 selectedItemForVerification = matchedItem
-                Toast.makeText(context, "Matched Arrived Donor: ${matchedItem.safeDonorName} (${matchedItem.safeBloodGroup})", Toast.LENGTH_SHORT).show()
+                coroutineScope.launch { snackbarHostState.showSnackbar("Matched Arrived Donor: ${matchedItem.safeDonorName} (${matchedItem.safeBloodGroup})") }
             } else {
-                Toast.makeText(context, "Scanned: $scannedCode. Select matching queue record manually.", Toast.LENGTH_LONG).show()
+                coroutineScope.launch { snackbarHostState.showSnackbar("Scanned: $scannedCode. Select matching queue record manually.") }
             }
         }
     }
@@ -784,7 +784,7 @@ fun CoordinatorVerificationScreen(
                 onDismiss = { showOnboardDialog = false },
                 onSuccess = {
                     showOnboardDialog = false
-                    Toast.makeText(context, "Walk-in donor enrolled successfully into live rescue pool.", Toast.LENGTH_LONG).show()
+                    coroutineScope.launch { snackbarHostState.showSnackbar("Walk-in donor enrolled into live rescue pool.") }
                 }
             )
         }

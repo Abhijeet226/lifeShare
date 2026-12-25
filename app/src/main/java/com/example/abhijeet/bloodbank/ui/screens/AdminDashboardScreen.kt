@@ -1177,10 +1177,10 @@ fun AdminDashboardScreen(
                                                         coroutineScope.launch {
                                                             when (val res = apiRepo.updateAdminHospital(h.id, h.name, h.address, h.phone, isActive = true)) {
                                                                 is NetworkResult.Success -> {
-                                                                    Toast.makeText(context, "Hospital restored!", Toast.LENGTH_SHORT).show()
+                                                                    snackbarHostState.showSnackbar("Hospital restored!")
                                                                     loadAllData()
                                                                 }
-                                                                is NetworkResult.Error -> Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                                                                is NetworkResult.Error -> snackbarHostState.showSnackbar(res.message)
                                                                 is NetworkResult.Loading -> {}
                                                             }
                                                         }
@@ -1418,7 +1418,7 @@ fun AdminDashboardScreen(
                                             snackbarHostState.showSnackbar(res.data)
                                             loadAllData()
                                         }
-                                        is NetworkResult.Error -> Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                                        is NetworkResult.Error -> snackbarHostState.showSnackbar(res.message)
                                         is NetworkResult.Loading -> {}
                                     }
                                     isOnboarding = false
@@ -1617,7 +1617,7 @@ fun AdminDashboardScreen(
                                                     snackbarHostState.showSnackbar(res.data)
                                                 }
                                                 is NetworkResult.Error -> {
-                                                    Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                                                    snackbarHostState.showSnackbar(res.message)
                                                 }
                                                 is NetworkResult.Loading -> {}
                                             }
@@ -1652,12 +1652,12 @@ fun AdminDashboardScreen(
                                         syncActiveEmergencies = syncActive
                                     )) {
                                         is NetworkResult.Success -> {
-                                            Toast.makeText(context, res.data, Toast.LENGTH_SHORT).show()
+                                            snackbarHostState.showSnackbar(res.data)
                                             editingHospital = null
                                             loadAllData()
                                         }
                                         is NetworkResult.Error -> {
-                                            Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                                            snackbarHostState.showSnackbar(res.message)
                                         }
                                         is NetworkResult.Loading -> {}
                                     }
@@ -1741,12 +1741,12 @@ fun AdminDashboardScreen(
                                     coroutineScope.launch {
                                         when (val res = apiRepo.archiveOrDeleteAdminHospital(target.id, archiveOnly = false)) {
                                             is NetworkResult.Success -> {
-                                                Toast.makeText(context, res.data, Toast.LENGTH_LONG).show()
+                                                snackbarHostState.showSnackbar(res.data)
                                                 removingHospital = null
                                                 loadAllData()
                                             }
                                             is NetworkResult.Error -> {
-                                                Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                                                snackbarHostState.showSnackbar(res.message)
                                             }
                                             is NetworkResult.Loading -> {}
                                         }
@@ -1777,12 +1777,12 @@ fun AdminDashboardScreen(
                                 coroutineScope.launch {
                                     when (val res = apiRepo.archiveOrDeleteAdminHospital(target.id, archiveOnly = true)) {
                                         is NetworkResult.Success -> {
-                                            Toast.makeText(context, res.data, Toast.LENGTH_LONG).show()
+                                            snackbarHostState.showSnackbar(res.data)
                                             removingHospital = null
                                             loadAllData()
                                         }
                                         is NetworkResult.Error -> {
-                                            Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                                            snackbarHostState.showSnackbar(res.message)
                                         }
                                         is NetworkResult.Loading -> {}
                                     }

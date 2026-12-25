@@ -68,6 +68,7 @@ fun LiveDonorTrackingScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val apiRepo = remember { ApiRepository.getInstance() }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var trackingData by remember { mutableStateOf<EmergencyTrackingResponse?>(null) }
     var currentPollingInterval by remember { mutableStateOf(4000L) }
@@ -89,13 +90,13 @@ fun LiveDonorTrackingScreen(
                         hospitalLng = track.hospitalLng
                     )
                     isGpsBroadcasting = true
-                    Toast.makeText(context, "Broadcasting Live Transit Location to Hospital Desk", Toast.LENGTH_LONG).show()
+                    coroutineScope.launch { snackbarHostState.showSnackbar("Broadcasting Live Transit Location to Hospital Desk") }
                 }.onFailure { e ->
-                    Toast.makeText(context, "Failed to start GPS broadcast: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                    coroutineScope.launch { snackbarHostState.showSnackbar("Failed to start GPS broadcast: ${e.localizedMessage}") }
                 }
             }
         } else {
-            Toast.makeText(context, "Location permission required to broadcast transit GPS", Toast.LENGTH_SHORT).show()
+            coroutineScope.launch { snackbarHostState.showSnackbar("Location permission required to broadcast transit GPS") }
         }
     }
 
@@ -200,7 +201,6 @@ fun LiveDonorTrackingScreen(
         }
     }
 
-    val snackbarHostState = remember { SnackbarHostState() }
     Scaffold(
         snackbarHost = {
             SnackbarHost(snackbarHostState) { data ->
@@ -412,7 +412,7 @@ fun LiveDonorTrackingScreen(
                                                 hospitalLng = 85.7770
                                             )
                                             isGpsBroadcasting = true
-                                            Toast.makeText(context, "Broadcasting Live Transit Location", Toast.LENGTH_LONG).show()
+                                            coroutineScope.launch { snackbarHostState.showSnackbar("Broadcasting Live Transit Location") }
                                         }
                                     } else {
                                         locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
@@ -582,7 +582,7 @@ fun LiveDonorTrackingScreen(
                                             DonorLocationBroadcasterService.stopBroadcasting(context)
                                         }
                                         isGpsBroadcasting = false
-                                        Toast.makeText(context, "Live GPS Broadcast Stopped", Toast.LENGTH_SHORT).show()
+                                        coroutineScope.launch { snackbarHostState.showSnackbar("Live GPS Broadcast Stopped") }
                                     } else {
                                         val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                                         val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -596,9 +596,9 @@ fun LiveDonorTrackingScreen(
                                                     hospitalLng = track.hospitalLng
                                                 )
                                                 isGpsBroadcasting = true
-                                                Toast.makeText(context, "Broadcasting Live Transit Location to Hospital Desk", Toast.LENGTH_LONG).show()
+                                                coroutineScope.launch { snackbarHostState.showSnackbar("Broadcasting Live Transit Location to Hospital Desk") }
                                             }.onFailure { e ->
-                                                Toast.makeText(context, "Unable to start GPS broadcast: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                                                coroutineScope.launch { snackbarHostState.showSnackbar("Unable to start GPS broadcast: ${e.localizedMessage}") }
                                             }
                                         } else {
                                             locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
@@ -635,10 +635,10 @@ fun LiveDonorTrackingScreen(
                                             is NetworkResult.Success -> {
                                                 runCatching { DonorLocationBroadcasterService.stopBroadcasting(context) }
                                                 isGpsBroadcasting = false
-                                                Toast.makeText(context, "Marked as Arrived at Hospital Desk!", Toast.LENGTH_SHORT).show()
+                                                snackbarHostState.showSnackbar("Marked as Arrived at Hospital Desk!")
                                             }
                                             is NetworkResult.Error -> {
-                                                Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                                                snackbarHostState.showSnackbar(res.message)
                                             }
                                             is NetworkResult.Loading -> {}
                                         }
