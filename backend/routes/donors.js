@@ -24,7 +24,9 @@ router.get('/nearby', authenticateToken, async (req, res) => {
     }
 
     const queryFilter = {
-      accountStatus: 'ACTIVE'
+      accountStatus: 'ACTIVE',
+      isDeleted: { $ne: true },
+      hospitalOnlyVisibility: { $ne: true }
     };
 
     // Exact blood group matching for standard donor search
@@ -134,7 +136,12 @@ router.get('/nearby', authenticateToken, async (req, res) => {
 router.get('/', async (req, res) => {
   try {
     const { bloodGroup, city, cityId } = req.query;
-    const query = { isAvailable: true, accountStatus: 'ACTIVE' };
+    const query = {
+      isAvailable: true,
+      accountStatus: 'ACTIVE',
+      isDeleted: { $ne: true },
+      hospitalOnlyVisibility: { $ne: true }
+    };
 
     if (bloodGroup && bloodGroup !== 'All') {
       query.bloodGroup = bloodGroup.trim();

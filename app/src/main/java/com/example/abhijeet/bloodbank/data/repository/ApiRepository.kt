@@ -291,6 +291,20 @@ class ApiRepository private constructor() {
     // USER PROFILE & GPS LOCATION
     // ==========================================
 
+    suspend fun deleteMyAccount(): NetworkResult<String> {
+        val request = Request.Builder()
+            .url("$baseUrl/users/account")
+            .delete()
+            .build()
+        return when (val res = executeRequest(request)) {
+            is NetworkResult.Success -> NetworkResult.Success(
+                res.data.get("message")?.asString ?: "Account deleted successfully."
+            )
+            is NetworkResult.Error -> res
+            is NetworkResult.Loading -> NetworkResult.Loading
+        }
+    }
+
     suspend fun getProfile(): NetworkResult<UserProfile> {
         val request = Request.Builder().url("$baseUrl/users/me").get().build()
         return when (val res = executeRequest(request)) {

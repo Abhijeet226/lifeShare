@@ -670,6 +670,8 @@ fun SettingScreen(
 
     var showGpsEnableDialog by remember { mutableStateOf(false) }
     var showClearCacheDialog by remember { mutableStateOf(false) }
+    var showDeleteAccountDialog by remember { mutableStateOf(false) }
+    var isDeletingAccount by remember { mutableStateOf(false) }
     var advancedExpanded by remember { mutableStateOf(false) }
 
     fun syncPrivacyUpdate(updated: UserProfile, successMsg: String, onFailure: () -> Unit) {
@@ -1102,7 +1104,91 @@ fun SettingScreen(
                         }
                         Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(14.dp))
                     }
+
+                    SettingsRowDivider()
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showDeleteAccountDialog = true }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SettingsIconBadge(Icons.Outlined.PersonRemove, tint = MaterialTheme.colorScheme.error)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Delete Account", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                            Text("Deactivate profile, cancel open SOS & notify donors", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(14.dp))
+                    }
                 }
+            }
+
+            if (showDeleteAccountDialog) {
+                AlertDialog(
+                    onDismissRequest = { if (!isDeletingAccount) showDeleteAccountDialog = false },
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(24.dp),
+                    icon = { Icon(Icons.Outlined.PersonRemove, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                    title = { Text("Delete Account?", fontWeight = FontWeight.Bold) },
+                    text = {
+                        Text(
+                            "Your profile will be anonymized and deactivated. Any open emergencies you posted will be cancelled and responding donors will be notified automatically.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            enabled = !isDeletingAccount,
+                            onClick = {
+                                val executeDelete = {
+                                    isDeletingAccount = true
+                                    coroutineScope.launch {
+                                        when (val res = apiRepo.deleteMyAccount()) {
+                                            is NetworkResult.Success -> {
+                                                dataManager.clearSession()
+                                                showDeleteAccountDialog = false
+                                                Toast.makeText(context, "Account deleted.", Toast.LENGTH_LONG).show()
+                                                val restart = context.packageManager.getLaunchIntentForPackage(context.packageName)
+                                                restart?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                                                if (restart != null) context.startActivity(restart)
+                                            }
+                                            is NetworkResult.Error -> {
+                                                Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                                            }
+                                            is NetworkResult.Loading -> {}
+                                        }
+                                        isDeletingAccount = false
+                                    }
+                                }
+                                val activity = context as? androidx.fragment.app.FragmentActivity
+                                if (biometricEnabled && activity != null && com.example.abhijeet.bloodbank.data.repository.BiometricHelper.isBiometricAvailable(context)) {
+                                    com.example.abhijeet.bloodbank.data.repository.BiometricHelper.authenticate(
+                                        activity = activity,
+                                        title = "Confirm Account Deletion",
+                                        subtitle = "Verify your identity to permanently delete your account",
+                                        onSuccess = { executeDelete() },
+                                        onError = { err ->
+                                            Toast.makeText(context, "Verification cancelled: $err", Toast.LENGTH_SHORT).show()
+                                        }
+                                    )
+                                } else {
+                                    executeDelete()
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(if (isDeletingAccount) "Deleting..." else "Delete Account", fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(enabled = !isDeletingAccount, onClick = { showDeleteAccountDialog = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
