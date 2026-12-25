@@ -441,26 +441,32 @@ fun CreateEmergencyScreen(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text("3. Blood Requirements", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
 
-                    Text("Blood Group Needed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("A+", "A-", "B+", "B-").forEach { bg ->
-                                FilterChip(
-                                    selected = bloodGroup == bg,
-                                    onClick = { bloodGroup = bg },
-                                    label = { Text(bg, fontWeight = FontWeight.Bold) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("AB+", "AB-", "O+", "O-").forEach { bg ->
-                                FilterChip(
-                                    selected = bloodGroup == bg,
-                                    onClick = { bloodGroup = bg },
-                                    label = { Text(bg, fontWeight = FontWeight.Bold) },
-                                    modifier = Modifier.weight(1f)
-                                )
+                    Text("Blood Group Needed", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(listOf("A+", "A-", "B+", "B-"), listOf("AB+", "AB-", "O+", "O-")).forEach { rowGroups ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                rowGroups.forEach { bg ->
+                                    val selected = bloodGroup == bg
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(42.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable { bloodGroup = bg },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                                        border = if (selected) null else BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = bg,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -498,15 +504,32 @@ fun CreateEmergencyScreen(
                     }
 
                     // Urgency Level (Strictly CRITICAL, HIGH, URGENT)
-                    Text("Urgency Level", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Urgency Level", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("CRITICAL", "HIGH", "URGENT").forEach { u ->
-                            FilterChip(
-                                selected = urgency == u,
-                                onClick = { urgency = u },
-                                label = { Text(u, fontSize = 12.sp, fontWeight = if (urgency == u) FontWeight.Bold else FontWeight.Normal) },
-                                modifier = Modifier.weight(1f)
-                            )
+                            val selected = urgency == u
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { urgency = u },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) heroBlushContainerColor() else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(
+                                    0.5.dp,
+                                    if (selected) heroBlushBorderColor() else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                )
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = u.lowercase().replaceFirstChar { it.uppercase() },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                         }
                     }
                 }

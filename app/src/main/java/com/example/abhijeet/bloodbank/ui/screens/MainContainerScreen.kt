@@ -172,7 +172,7 @@ fun MainContainerScreen(
                                     BadgedBox(
                                         badge = {
                                             Badge(
-                                                containerColor = BrandCrimson,
+                                                containerColor = MaterialTheme.colorScheme.primary,
                                                 contentColor = androidx.compose.ui.graphics.Color.White
                                             ) {
                                                 Text(if (unseenSosCount > 99) "99+" else "$unseenSosCount")

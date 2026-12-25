@@ -187,7 +187,7 @@ fun HomeScreen(
                             BadgedBox(
                                 badge = {
                                     Badge(
-                                        containerColor = BrandCrimson,
+                                        containerColor = MaterialTheme.colorScheme.primary,
                                         contentColor = Color.White
                                     ) {
                                         Text(
@@ -274,7 +274,7 @@ fun HomeScreen(
 
                             Button(
                                 onClick = onNavigateToSOSBroadcast,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = BrandCrimson),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = MaterialTheme.colorScheme.primary),
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.fillMaxWidth().height(46.dp)
                             ) {

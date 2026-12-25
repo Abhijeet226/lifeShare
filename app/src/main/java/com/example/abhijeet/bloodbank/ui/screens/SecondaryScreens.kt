@@ -891,7 +891,7 @@ fun SettingScreen(
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        SettingsIconBadge(Icons.Default.VisibilityOff, tint = Color(0xFF1976D2))
+                        SettingsIconBadge(Icons.Default.VisibilityOff, tint = SettingsPrivacyBlue)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Hide Mobile Number", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
@@ -921,7 +921,7 @@ fun SettingScreen(
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        SettingsIconBadge(Icons.Default.LocalHospital, tint = Color(0xFF7B1FA2))
+                        SettingsIconBadge(Icons.Default.LocalHospital, tint = SettingsHospitalPurple)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Hospital-Only Visibility", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
@@ -970,7 +970,7 @@ fun SettingScreen(
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SettingsIconBadge(Icons.Default.NotificationsActive, tint = Color(0xFFE65100))
+                    SettingsIconBadge(Icons.Default.NotificationsActive, tint = SettingsAlertsOrange)
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Alert & SOS Notification Channels", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
@@ -1012,7 +1012,7 @@ fun SettingScreen(
                                 icon = {},
                                 colors = SegmentedButtonDefaults.colors(
                                     activeContainerColor = heroBlushContainerColor(),
-                                    activeContentColor = BrandCrimson,
+                                    activeContentColor = MaterialTheme.colorScheme.primary,
                                     activeBorderColor = heroBlushBorderColor(),
                                     inactiveContainerColor = Color.Transparent,
                                     inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1097,7 +1097,7 @@ fun SettingScreen(
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        SettingsIconBadge(Icons.Default.DeleteOutline, tint = Color(0xFFC62828))
+                        SettingsIconBadge(Icons.Default.DeleteOutline, tint = MaterialTheme.colorScheme.error)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Clear Offline Cache", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
@@ -1285,7 +1285,7 @@ fun SettingScreen(
                                 Toast.makeText(context, "Offline cache cleared", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
                     ) {
                         Text("Clear")
                     }
@@ -1377,7 +1377,7 @@ fun SettingScreen(
                                 Toast.makeText(context, "Could not open Location settings", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
                     ) {
                         Text("Open Settings")
                     }
@@ -1589,7 +1589,7 @@ fun FeedbackScreen(
                             },
                             modifier = Modifier.fillMaxWidth().height(50.dp),
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
                         ) {
                             Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
@@ -1673,7 +1673,7 @@ fun FeedbackScreen(
                             Icon(
                                 if (star <= userRating) Icons.Default.Star else Icons.Default.StarBorder,
                                 contentDescription = "Star $star",
-                                tint = if (star <= userRating) Color(0xFFD4AF37) else MaterialTheme.colorScheme.outline,
+                                tint = if (star <= userRating) TierGold else MaterialTheme.colorScheme.outline,
                                 modifier = Modifier.size(32.dp)
                             )
                         }

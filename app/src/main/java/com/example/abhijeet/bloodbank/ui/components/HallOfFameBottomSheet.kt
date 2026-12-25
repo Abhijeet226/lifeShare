@@ -20,6 +20,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.abhijeet.bloodbank.data.model.LeaderboardDonor
 import com.example.abhijeet.bloodbank.ui.screens.segmentedListShape
+import com.example.abhijeet.bloodbank.ui.theme.TierBronze
+import com.example.abhijeet.bloodbank.ui.theme.TierGoldBright
+import com.example.abhijeet.bloodbank.ui.theme.TierGoldDeep
+import com.example.abhijeet.bloodbank.ui.theme.TierSilver
+import com.example.abhijeet.bloodbank.ui.theme.RankBadgeDarkText
 import com.example.abhijeet.bloodbank.ui.theme.BrandCrimson
 import com.example.abhijeet.bloodbank.ui.theme.heroBlushBorderColor
 import com.example.abhijeet.bloodbank.ui.theme.heroBlushContainerColor
@@ -49,14 +54,14 @@ fun HallOfFameBottomSheet(
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFF5B400).copy(alpha = 0.16f),
+                    color = TierGoldBright.copy(alpha = 0.16f),
                     modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Default.EmojiEvents,
                             contentDescription = null,
-                            tint = Color(0xFFB8860B),
+                            tint = TierGoldDeep,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -122,13 +127,13 @@ fun HallOfFameBottomSheet(
                     ) { index, donor ->
                         val isTopThree = donor.rank in 1..3
                         val rankBg = when (donor.rank) {
-                            1 -> Color(0xFFF5B400)
-                            2 -> Color(0xFFB0BEC5)
-                            3 -> Color(0xFFCD7F32)
+                            1 -> TierGoldBright
+                            2 -> TierSilver
+                            3 -> TierBronze
                             else -> MaterialTheme.colorScheme.surfaceContainerHigh
                         }
                         val rankFg = when (donor.rank) {
-                            1, 2 -> Color(0xFF1A1C1E)
+                            1, 2 -> RankBadgeDarkText
                             3 -> Color.White
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         }

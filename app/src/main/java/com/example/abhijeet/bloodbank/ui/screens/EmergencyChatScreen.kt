@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.example.abhijeet.bloodbank.data.model.*
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
 import com.example.abhijeet.bloodbank.data.repository.DataManager
+import com.example.abhijeet.bloodbank.ui.components.tonalTextFieldColors
 import com.example.abhijeet.bloodbank.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -439,7 +440,7 @@ fun EmergencyChatScreen(
                     Card(
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -586,7 +587,7 @@ fun EmergencyChatScreen(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = bgColor,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+                        border = androidx.compose.foundation.BorderStroke(0.5.dp, borderColor),
                         modifier = Modifier.clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             sendMilestoneAction(action)
@@ -629,13 +630,14 @@ fun EmergencyChatScreen(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedTextField(
+                    TextField(
                         value = inputText,
                         onValueChange = { inputText = it },
                         placeholder = { Text("Coordinate with team...") },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(24.dp),
-                        maxLines = 3
+                        maxLines = 3,
+                        colors = tonalTextFieldColors()
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     val canSend = inputText.isNotBlank()

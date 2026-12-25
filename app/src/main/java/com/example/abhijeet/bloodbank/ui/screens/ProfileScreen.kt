@@ -499,7 +499,7 @@ fun ProfileScreen(
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                            border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -508,7 +508,7 @@ fun ProfileScreen(
                                 Icon(
                                     Icons.Default.Star,
                                     contentDescription = null,
-                                    tint = Color(0xFFE5A93C),
+                                    tint = TierGoldWarm,
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
@@ -533,10 +533,10 @@ fun ProfileScreen(
                         else -> "Voluntary Recruit"
                     }
                     val tierColor = when {
-                        donations >= 10 -> Color(0xFF5E35B1)
-                        donations >= 5 -> Color(0xFFD4AF37)
-                        donations >= 2 -> Color(0xFF78909C)
-                        donations >= 1 -> Color(0xFFCD7F32)
+                        donations >= 10 -> TierPlatinum
+                        donations >= 5 -> TierGold
+                        donations >= 2 -> TierSilverMuted
+                        donations >= 1 -> TierBronze
                         else -> BrandCrimson
                     }
                     val nextTarget = when {
@@ -557,7 +557,7 @@ fun ProfileScreen(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = tierColor.copy(alpha = 0.12f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, tierColor.copy(alpha = 0.35f))
+                        border = androidx.compose.foundation.BorderStroke(0.5.dp, tierColor.copy(alpha = 0.35f))
                     ) {
                         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                             Row(
@@ -609,21 +609,21 @@ fun ProfileScreen(
                             icon = Icons.Default.HealthAndSafety,
                             title = "Rare Hero",
                             isUnlocked = isRareGroup,
-                            accentColor = Color(0xFF26A69A),
+                            accentColor = TierTeal,
                             modifier = Modifier.weight(1f)
                         )
                         BadgeItem(
                             icon = Icons.Default.Favorite,
                             title = "3x Saver",
                             isUnlocked = donations >= 3,
-                            accentColor = Color(0xFF78909C),
+                            accentColor = TierSilverMuted,
                             modifier = Modifier.weight(1f)
                         )
                         BadgeItem(
                             icon = Icons.Default.WorkspacePremium,
                             title = "5x Hero",
                             isUnlocked = donations >= 5,
-                            accentColor = Color(0xFFD4AF37),
+                            accentColor = TierGold,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -776,7 +776,7 @@ fun ProfileScreen(
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = Color.White,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                            border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                             shadowElevation = 0.dp
                         ) {
                             qrBitmap?.let { bmp ->

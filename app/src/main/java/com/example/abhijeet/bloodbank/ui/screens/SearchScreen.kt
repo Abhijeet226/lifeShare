@@ -191,7 +191,7 @@ fun SearchScreen() {
                         onClick = { selectedGroup = "All" },
                         label = { Text("All Groups") },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = BrandCrimsonContainer,
+                            selectedContainerColor = heroBlushContainerColor(),
                             selectedLabelColor = BrandCrimson
                         )
                     )
@@ -203,7 +203,7 @@ fun SearchScreen() {
                         onClick = { selectedGroup = bg },
                         label = { Text(bg) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = BrandCrimsonContainer,
+                            selectedContainerColor = heroBlushContainerColor(),
                             selectedLabelColor = BrandCrimson
                         )
                     )
@@ -231,7 +231,7 @@ fun SearchScreen() {
                         icon = {},
                         colors = SegmentedButtonDefaults.colors(
                             activeContainerColor = heroBlushContainerColor(),
-                            activeContentColor = BrandCrimson,
+                            activeContentColor = MaterialTheme.colorScheme.primary,
                             activeBorderColor = heroBlushBorderColor(),
                             inactiveContainerColor = Color.Transparent,
                             inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,

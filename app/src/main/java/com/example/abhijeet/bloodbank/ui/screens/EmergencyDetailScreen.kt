@@ -333,7 +333,7 @@ fun EmergencyDetailScreen(
                                                 onClick = { submitJourney("ACCEPTED") },
                                                 modifier = Modifier.weight(1f).height(48.dp),
                                                 shape = RoundedCornerShape(14.dp),
-                                                colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
+                                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                                                 enabled = !isActionLoading
                                             ) {
                                                 Text("Accept SOS", fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
@@ -345,7 +345,7 @@ fun EmergencyDetailScreen(
                                             onClick = { submitJourney("TRAVELLING") },
                                             modifier = Modifier.fillMaxWidth().height(48.dp),
                                             shape = RoundedCornerShape(14.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
+                                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                                             enabled = !isActionLoading
                                         ) {
                                             Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
@@ -387,7 +387,7 @@ fun EmergencyDetailScreen(
                                             },
                                             modifier = Modifier.fillMaxWidth().height(48.dp),
                                             shape = RoundedCornerShape(14.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+                                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
                                         ) {
                                             Icon(Icons.Default.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                                             Spacer(modifier = Modifier.width(8.dp))
@@ -501,7 +501,7 @@ fun EmergencyDetailScreen(
                         Button(
                             onClick = onNavigateBack,
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson)
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
                         ) {
                             Text("Back to SOS Feed", fontWeight = FontWeight.SemiBold)
                         }
@@ -868,7 +868,7 @@ fun EmergencyDetailScreen(
                                             shape = RoundedCornerShape(16.dp),
                                             color = Color.White,
                                             shadowElevation = 0.dp,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                                             modifier = Modifier.padding(bottom = 12.dp)
                                         ) {
                                             Image(

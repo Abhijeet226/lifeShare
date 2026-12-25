@@ -339,7 +339,7 @@ fun AdminDashboardScreen(
                 ScrollableTabRow(
                     selectedTabIndex = selectedTabIndex,
                     containerColor = MaterialTheme.colorScheme.background,
-                    contentColor = BrandCrimson,
+                    contentColor = MaterialTheme.colorScheme.primary,
                     edgePadding = 8.dp
                 ) {
                     val tabItems = listOf(
@@ -353,7 +353,7 @@ fun AdminDashboardScreen(
                         Tab(
                             selected = selectedTabIndex == index,
                             onClick = { selectedTabIndex = index },
-                            selectedContentColor = BrandCrimson,
+                            selectedContentColor = MaterialTheme.colorScheme.primary,
                             unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             text = {
                                 Text(
@@ -386,7 +386,7 @@ fun AdminDashboardScreen(
                     }
                     FloatingActionButton(
                         onClick = { showAddHospitalDialog = true },
-                        containerColor = BrandCrimson,
+                        containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = Color.White
                     ) {
                         Icon(Icons.Default.Add, contentDescription = "Add Hospital")

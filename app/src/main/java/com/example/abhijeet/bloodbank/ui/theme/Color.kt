@@ -87,3 +87,20 @@ val HeroBlushDark = Color(0xFF2A1516)
 val HeroBlushBorderDark = Color(0xFF4A2527)
 val HeroBlushAmoled = Color(0xFF1C0D0E)
 val HeroBlushBorderAmoled = Color(0xFF3A1B1D)
+
+// Medal / Donor Tier / Certificate Accent Tokens
+val TierGold = Color(0xFFD4AF37)
+val TierGoldBright = Color(0xFFF5B400)
+val TierGoldDeep = Color(0xFFB8860B)
+val TierGoldWarm = Color(0xFFE5A93C)
+val TierSilver = Color(0xFFB0BEC5)
+val TierSilverMuted = Color(0xFF78909C)
+val TierBronze = Color(0xFFCD7F32)
+val TierPlatinum = Color(0xFF5E35B1)
+val TierTeal = Color(0xFF26A69A)
+val RankBadgeDarkText = Color(0xFF1A1C1E)
+
+// Settings Icon Accent Tokens
+val SettingsPrivacyBlue = Color(0xFF1976D2)
+val SettingsHospitalPurple = Color(0xFF7B1FA2)
+val SettingsAlertsOrange = Color(0xFFE65100)

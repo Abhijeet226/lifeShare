@@ -233,8 +233,8 @@ fun CoordinatorVerificationScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { showOnboardDialog = true },
-                containerColor = BrandCrimson,
-                contentColor = Color.White
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
                 Icon(Icons.Default.PersonAdd, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -271,7 +271,7 @@ fun CoordinatorVerificationScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = Color(0xFF2E7D32),
+                                    color = StatusAvailable,
                                     modifier = Modifier.size(8.dp)
                                 ) {}
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -318,8 +318,8 @@ fun CoordinatorVerificationScreen(
                                 modifier = Modifier.fillMaxWidth().height(42.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = BrandCrimson,
-                                    contentColor = Color.White
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
                                 )
                             ) {
                                 Icon(Icons.Default.AddAlert, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -535,8 +535,11 @@ fun CoordinatorVerificationScreen(
                                     }
                                     Button(
                                         onClick = { showOnboardDialog = true },
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                        ),
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -744,7 +747,7 @@ fun CoordinatorVerificationScreen(
                                 Button(
                                     onClick = { selectedItemForVerification = item },
                                     colors = ButtonDefaults.buttonColors(containerColor = StatusAvailable),
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
                                     modifier = Modifier.height(30.dp)
                                 ) {

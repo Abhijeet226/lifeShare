@@ -387,7 +387,7 @@ fun DonationCertificateScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.5.dp, Color(0xFFD4AF37), RoundedCornerShape(20.dp)),
+                        .border(1.5.dp, TierGold, RoundedCornerShape(20.dp)),
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = heroBlushContainerColor()),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -398,11 +398,11 @@ fun DonationCertificateScreen(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = Color(0xFFD4AF37).copy(alpha = 0.15f),
+                            color = TierGold.copy(alpha = 0.15f),
                             modifier = Modifier.size(56.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.CardMembership, contentDescription = null, tint = Color(0xFFD4AF37), modifier = Modifier.size(32.dp))
+                                Icon(Icons.Default.CardMembership, contentDescription = null, tint = TierGold, modifier = Modifier.size(32.dp))
                             }
                         }
                         Spacer(modifier = Modifier.height(10.dp))
@@ -410,7 +410,7 @@ fun DonationCertificateScreen(
                             text = "CERTIFICATE OF DONATION",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                             letterSpacing = 1.5.sp,
-                            color = Color(0xFFD4AF37)
+                            color = TierGold
                         )
                         Text(
                             text = "LifeShare Voluntary Blood Network",
