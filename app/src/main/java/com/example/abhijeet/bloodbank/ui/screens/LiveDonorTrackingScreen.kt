@@ -201,70 +201,27 @@ fun LiveDonorTrackingScreen(
         }
     }
 
+    val snackbarHostState = remember { SnackbarHostState() }
     Scaffold(
-        topBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.background,
-                modifier = Modifier.fillMaxWidth().statusBarsPadding()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = onNavigateBack, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                        }
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Column(modifier = Modifier.weight(1f, fill = false)) {
-                            Text(
-                                text = "Live Donor Radar",
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onBackground,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                            )
-                            val unitsInfo = trackingData?.let { "${it.unitsFulfilled}/${it.unitsRequired} Units Secured" } ?: "Live GPS Radar"
-                            Text(
-                                text = unitsInfo,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                    IconButton(onClick = {
-                        trackingData?.let { t ->
-                            val gmmIntentUri = Uri.parse("google.navigation:q=${t.hospitalLat},${t.hospitalLng}&mode=d")
-                            val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri).apply {
-                                setPackage("com.google.android.apps.maps")
-                            }
-                            if (mapIntent.resolveActivity(context.packageManager) != null) {
-                                context.startActivity(mapIntent)
-                            } else {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${t.hospitalLat},${t.hospitalLng}")))
-                            }
-                        }
-                    }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.Directions, contentDescription = "External Navigation", tint = BrandCrimson)
-                    }
-                }
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    actionColor = MaterialTheme.colorScheme.inversePrimary,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
             }
         }
     ) { padding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(bottom = padding.calculateBottomPadding())
         ) {
-            // OSMDroid Native Android View
+            // OSMDroid Native Android View (edge-to-edge behind status bar)
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
@@ -293,80 +250,101 @@ fun LiveDonorTrackingScreen(
                 }
             )
 
-            // Floating Top Glassmorphism HUD Card
-            Card(
+            // Single Google Maps-style Floating Pill Header (saves ~70dp of map area!)
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    .statusBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f),
+                shadowElevation = 2.dp,
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .height(54.dp)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
+                    IconButton(onClick = onNavigateBack, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
                     ) {
-                        Surface(
-                            shape = androidx.compose.foundation.shape.CircleShape,
-                            color = BrandCrimson.copy(alpha = 0.12f),
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.LocalHospital, contentDescription = null, tint = BrandCrimson, modifier = Modifier.size(20.dp))
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f, fill = false)) {
+                        Text(
+                            text = trackingData?.hospital?.ifBlank { "Live Donor Radar" } ?: "Live Donor Radar",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                shape = androidx.compose.foundation.shape.CircleShape,
+                                color = StatusAvailable,
+                                modifier = Modifier.size(6.dp)
+                            ) {}
+                            Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                text = trackingData?.hospital?.ifBlank { "Emergency Destination" } ?: "Live Radar Tracking",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                text = trackingData?.let { "${it.unitsFulfilled}/${it.unitsRequired} units • ${it.donors.size} live" } ?: "Connecting to live radar...",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Surface(
-                                    shape = androidx.compose.foundation.shape.CircleShape,
-                                    color = Color(0xFF2E7D32),
-                                    modifier = Modifier.size(6.dp)
-                                ) {}
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = if (trackingData != null) "${trackingData?.donors?.size ?: 0} donor(s) en route • 500m Geofence Active" else "Satellite radar active • Ready for GPS transit",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
                         }
                     }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    // Quick Map Recentering FAB
                     IconButton(
                         onClick = {
-                            val track = trackingData
-                            if (track != null) {
-                                mapViewInstance?.controller?.animateTo(GeoPoint(track.hospitalLat, track.hospitalLng))
-                                mapViewInstance?.controller?.setZoom(15.0)
-                            } else {
-                                mapViewInstance?.controller?.animateTo(GeoPoint(20.2289, 85.7770))
-                                mapViewInstance?.controller?.setZoom(14.0)
+                            trackingData?.let { t ->
+                                try {
+                                    val gmmIntentUri = Uri.parse("google.navigation:q=${t.hospitalLat},${t.hospitalLng}&mode=d")
+                                    val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri).apply {
+                                        setPackage("com.google.android.apps.maps")
+                                    }
+                                    context.startActivity(mapIntent)
+                                } catch (_: Exception) {
+                                    try {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${t.hospitalLat},${t.hospitalLng}")))
+                                    } catch (_: Exception) {}
+                                }
                             }
                         },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
-                        Icon(Icons.Default.CenterFocusStrong, contentDescription = "Center Destination", tint = BrandCrimson, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Directions, contentDescription = "External Navigation", tint = BrandCrimson)
                     }
+                }
+            }
+
+            // Right-edge Google Maps-style Recenter Pill
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 14.dp),
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f),
+                shadowElevation = 2.dp,
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+            ) {
+                IconButton(
+                    onClick = {
+                        val track = trackingData
+                        if (track != null) {
+                            mapViewInstance?.controller?.animateTo(GeoPoint(track.hospitalLat, track.hospitalLng))
+                            mapViewInstance?.controller?.setZoom(15.0)
+                        } else {
+                            mapViewInstance?.controller?.animateTo(GeoPoint(20.2289, 85.7770))
+                            mapViewInstance?.controller?.setZoom(14.0)
+                        }
+                    },
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Icon(Icons.Default.CenterFocusStrong, contentDescription = "Recenter Map", tint = BrandCrimson, modifier = Modifier.size(20.dp))
                 }
             }
 
@@ -537,8 +515,10 @@ fun LiveDonorTrackingScreen(
                                                 if (donor.phone.isNotBlank()) {
                                                     IconButton(
                                                         onClick = {
-                                                            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${donor.phone.trim()}"))
-                                                            context.startActivity(intent)
+                                                            try {
+                                                                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${donor.phone.trim()}"))
+                                                                context.startActivity(intent)
+                                                            } catch (_: Exception) {}
                                                         },
                                                         modifier = Modifier.size(28.dp)
                                                     ) {
@@ -560,7 +540,8 @@ fun LiveDonorTrackingScreen(
                             .padding(horizontal = 16.dp, vertical = 4.dp),
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
