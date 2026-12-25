@@ -179,7 +179,10 @@ fun AdminDashboardScreen(
                 users = backup
             } else {
                 val apiRes = apiRepo.updateAdminUserStatus(user.id, newStatus)
-                if (apiRes !is NetworkResult.Success) {
+                if (apiRes is NetworkResult.Error) {
+                    users = backup
+                    snackbarHostState.showSnackbar(apiRes.message.ifBlank { "Status update failed." })
+                } else if (apiRes !is NetworkResult.Success) {
                     users = backup
                     snackbarHostState.showSnackbar("Status update failed.")
                 }
@@ -2002,6 +2005,7 @@ fun ManageUserDialog(
     onUpdated: () -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
     val apiRepo = remember { ApiRepository.getInstance() }
     var selectedRole by remember { mutableStateOf(user.role) }
     var selectedHospital by remember { mutableStateOf<HospitalModel?>(hospitals.firstOrNull { it.isActive } ?: hospitals.firstOrNull()) }
@@ -2164,9 +2168,12 @@ fun ManageUserDialog(
                         isSubmitting = true
                         val newStatus = if (isSuspended) "ACTIVE" else "SUSPENDED"
                         coroutineScope.launch {
-                            apiRepo.updateAdminUserStatus(user.id, newStatus)
+                            when (val res = apiRepo.updateAdminUserStatus(user.id, newStatus)) {
+                                is NetworkResult.Success -> onUpdated()
+                                is NetworkResult.Error -> android.widget.Toast.makeText(context, res.message.ifBlank { "Status update failed." }, android.widget.Toast.LENGTH_LONG).show()
+                                is NetworkResult.Loading -> {}
+                            }
                             isSubmitting = false
-                            onUpdated()
                         }
                     },
                     colors = ButtonDefaults.filledTonalButtonColors(
@@ -2189,9 +2196,12 @@ fun ManageUserDialog(
                         coroutineScope.launch {
                             val hospId = if (selectedRole == "COORDINATOR") selectedHospital?.id else null
                             val hospName = if (selectedRole == "COORDINATOR") selectedHospital?.name else null
-                            apiRepo.updateAdminUserRole(user.id, selectedRole, hospId, hospName)
+                            when (val res = apiRepo.updateAdminUserRole(user.id, selectedRole, hospId, hospName)) {
+                                is NetworkResult.Success -> onUpdated()
+                                is NetworkResult.Error -> android.widget.Toast.makeText(context, res.message.ifBlank { "Role update failed." }, android.widget.Toast.LENGTH_LONG).show()
+                                is NetworkResult.Loading -> {}
+                            }
                             isSubmitting = false
-                            onUpdated()
                         }
                     },
                     enabled = !isSubmitting,

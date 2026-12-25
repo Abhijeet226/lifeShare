@@ -1399,7 +1399,7 @@ class ApiRepository private constructor() {
         val payload = JsonObject().apply { addProperty("status", status) }
         val request = Request.Builder()
             .url("$baseUrl/admin/users/$userId/status")
-            .put(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .patch(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
 
         return when (val res = executeRequest(request)) {
@@ -1422,7 +1422,7 @@ class ApiRepository private constructor() {
         }
         val request = Request.Builder()
             .url("$baseUrl/admin/users/$userId/role")
-            .put(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .patch(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
 
         return when (val res = executeRequest(request)) {
