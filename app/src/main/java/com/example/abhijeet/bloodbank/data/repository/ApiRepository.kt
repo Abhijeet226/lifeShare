@@ -855,6 +855,67 @@ class ApiRepository private constructor() {
         }
     }
 
+    data class CoordinatorHistoryItem(
+        val id: String = "",
+        val certificateId: String = "",
+        val donorName: String = "Voluntary Donor",
+        val donorBloodGroup: String = "O+",
+        val hospital: String = "Hospital",
+        val unitsDonated: Int = 1,
+        val verifiedAt: String = "",
+        val status: String = "VERIFIED"
+    )
+
+    suspend fun getCoordinatorHospitalEmergencies(): NetworkResult<List<EmergencyRequest>> {
+        val request = Request.Builder().url("$baseUrl/emergencies/coordinator/hospital-emergencies").get().build()
+        return when (val res = executeRequest(request)) {
+            is NetworkResult.Success -> {
+                val list = mutableListOf<EmergencyRequest>()
+                val arr = res.data.getAsJsonArray("emergencies")
+                arr?.forEach { elem ->
+                    if (elem.isJsonObject) {
+                        try {
+                            list.add(normalizeEmergency(gson.fromJson(elem, EmergencyRequest::class.java)))
+                        } catch (_: Exception) {}
+                    }
+                }
+                NetworkResult.Success(list)
+            }
+            is NetworkResult.Error -> res
+            is NetworkResult.Loading -> NetworkResult.Loading
+        }
+    }
+
+    suspend fun getCoordinatorHistory(): NetworkResult<List<CoordinatorHistoryItem>> {
+        val request = Request.Builder().url("$baseUrl/emergencies/coordinator/history").get().build()
+        return when (val res = executeRequest(request)) {
+            is NetworkResult.Success -> {
+                val list = mutableListOf<CoordinatorHistoryItem>()
+                val arr = res.data.getAsJsonArray("history")
+                arr?.forEach { elem ->
+                    if (elem.isJsonObject) {
+                        val obj = elem.asJsonObject
+                        list.add(
+                            CoordinatorHistoryItem(
+                                id = obj.get("id")?.takeIf { !it.isJsonNull }?.asString.orEmpty(),
+                                certificateId = obj.get("certificateId")?.takeIf { !it.isJsonNull }?.asString.orEmpty(),
+                                donorName = obj.get("donorName")?.takeIf { !it.isJsonNull }?.asString ?: "Voluntary Donor",
+                                donorBloodGroup = obj.get("donorBloodGroup")?.takeIf { !it.isJsonNull }?.asString ?: "O+",
+                                hospital = obj.get("hospital")?.takeIf { !it.isJsonNull }?.asString ?: "Hospital",
+                                unitsDonated = obj.get("unitsDonated")?.takeIf { !it.isJsonNull }?.asInt ?: 1,
+                                verifiedAt = obj.get("verifiedAt")?.takeIf { !it.isJsonNull }?.asString.orEmpty(),
+                                status = obj.get("status")?.takeIf { !it.isJsonNull }?.asString ?: "VERIFIED"
+                            )
+                        )
+                    }
+                }
+                NetworkResult.Success(list)
+            }
+            is NetworkResult.Error -> res
+            is NetworkResult.Loading -> NetworkResult.Loading
+        }
+    }
+
     suspend fun getAdminEmergencies(): NetworkResult<List<EmergencyRequest>> {
         val request = Request.Builder().url("$baseUrl/admin/emergencies").get().build()
         return when (val res = executeRequest(request)) {

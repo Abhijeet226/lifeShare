@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.abhijeet.bloodbank.data.model.BloodGroup
 import com.example.abhijeet.bloodbank.data.model.CityModel
+import com.example.abhijeet.bloodbank.data.model.EmergencyRequest
 import com.example.abhijeet.bloodbank.data.model.NetworkResult
 import com.example.abhijeet.bloodbank.data.model.PendingVerificationItem
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
@@ -63,7 +64,10 @@ fun CoordinatorVerificationScreen(
     val apiRepo = remember { ApiRepository.getInstance() }
     val snackbarHostState = remember { SnackbarHostState() }
 
+    var selectedDeskTab by remember { mutableIntStateOf(0) } // 0 = Pending, 1 = Hospital SOS, 2 = History
     var pendingList by remember { mutableStateOf<List<PendingVerificationItem>>(emptyList()) }
+    var hospitalEmergencies by remember { mutableStateOf<List<EmergencyRequest>>(emptyList()) }
+    var verifiedHistory by remember { mutableStateOf<List<ApiRepository.CoordinatorHistoryItem>>(emptyList()) }
     var searchQuery by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var selectedItemForVerification by remember { mutableStateOf<PendingVerificationItem?>(null) }
@@ -87,16 +91,19 @@ fun CoordinatorVerificationScreen(
         isLoading = true
         coroutineScope.launch {
             when (val res = apiRepo.getPendingVerifications()) {
-                is NetworkResult.Success -> {
-                    pendingList = res.data
-                    isLoading = false
-                }
-                is NetworkResult.Error -> {
-                    isLoading = false
-                    snackbarHostState.showSnackbar(res.message.ifBlank { "Unable to load queue" })
-                }
+                is NetworkResult.Success -> pendingList = res.data
+                is NetworkResult.Error -> snackbarHostState.showSnackbar(res.message.ifBlank { "Unable to load queue" })
                 is NetworkResult.Loading -> {}
             }
+            when (val hRes = apiRepo.getCoordinatorHospitalEmergencies()) {
+                is NetworkResult.Success -> hospitalEmergencies = hRes.data
+                else -> {}
+            }
+            when (val histRes = apiRepo.getCoordinatorHistory()) {
+                is NetworkResult.Success -> verifiedHistory = histRes.data
+                else -> {}
+            }
+            isLoading = false
         }
     }
 
@@ -327,7 +334,142 @@ fun CoordinatorVerificationScreen(
                     }
                 }
 
-                if (isLoading && pendingList.isEmpty()) {
+                SingleChoiceSegmentedButtonRow(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                ) {
+                    SegmentedButton(
+                        selected = selectedDeskTab == 0,
+                        onClick = { selectedDeskTab = 0 },
+                        shape = SegmentedButtonDefaults.itemShape(0, 3),
+                        label = { Text("Pending (${pendingList.size})", fontSize = 11.sp, maxLines = 1, softWrap = false) }
+                    )
+                    SegmentedButton(
+                        selected = selectedDeskTab == 1,
+                        onClick = { selectedDeskTab = 1 },
+                        shape = SegmentedButtonDefaults.itemShape(1, 3),
+                        label = { Text("SOS (${hospitalEmergencies.size})", fontSize = 11.sp, maxLines = 1, softWrap = false) }
+                    )
+                    SegmentedButton(
+                        selected = selectedDeskTab == 2,
+                        onClick = { selectedDeskTab = 2 },
+                        shape = SegmentedButtonDefaults.itemShape(2, 3),
+                        label = { Text("History (${verifiedHistory.size})", fontSize = 11.sp, maxLines = 1, softWrap = false) }
+                    )
+                }
+
+                if (selectedDeskTab == 1) {
+                    if (hospitalEmergencies.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                            Text("No active SOS requests for your hospital.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            contentPadding = PaddingValues(bottom = 96.dp)
+                        ) {
+                            itemsIndexed(hospitalEmergencies, key = { idx, e -> if (e.id.isNotBlank()) "hsos_${e.id}_$idx" else "hsos_$idx" }) { index, em ->
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { if (em.id.isNotBlank()) onNavigateToEmergencyDetail(em.id) },
+                                    shape = segmentedListShape(index, hospitalEmergencies.size),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    shadowElevation = 0.dp
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = BrandCrimson,
+                                            modifier = Modifier.size(38.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(em.bloodGroup.ifBlank { "O+" }, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(em.patientName.ifBlank { "Patient" }, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(
+                                                "${em.unitsFulfilled}/${em.unitsRequired} units • ${em.statusDisplay}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1
+                                            )
+                                        }
+                                        IconButton(onClick = { onNavigateToChat(em.id) }, modifier = Modifier.size(36.dp)) {
+                                            Icon(Icons.AutoMirrored.Outlined.Chat, contentDescription = "Chat", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (selectedDeskTab == 2) {
+                    if (verifiedHistory.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                            Text("No verified donations recorded yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            contentPadding = PaddingValues(bottom = 96.dp)
+                        ) {
+                            itemsIndexed(verifiedHistory, key = { idx, h -> if (h.id.isNotBlank()) "hist_${h.id}_$idx" else "hist_$idx" }) { index, h ->
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = segmentedListShape(index, verifiedHistory.size),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    shadowElevation = 0.dp
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = StatusAvailable,
+                                            modifier = Modifier.size(38.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(h.donorBloodGroup.ifBlank { "O+" }, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(h.donorName, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(
+                                                "${h.unitsDonated} unit(s) • ${h.hospital}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        if (h.certificateId.isNotBlank()) {
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = StatusAvailable.copy(alpha = 0.14f)
+                                            ) {
+                                                Text(
+                                                    text = h.certificateId.takeLast(6),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = StatusAvailable,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (isLoading && pendingList.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = BrandCrimson)
                     }
