@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import com.example.abhijeet.bloodbank.ui.components.tonalTextFieldColors
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -865,16 +866,17 @@ fun AdminDashboardScreen(
                             .fillMaxSize()
                             .padding(padding)
                     ) {
-                        OutlinedTextField(
+                        TextField(
                             value = userSearchQuery,
                             onValueChange = { userSearchQuery = it },
                             placeholder = { Text("Search Users by Name or Email", fontSize = 13.sp) },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            singleLine = true
+                            shape = RoundedCornerShape(24.dp),
+                            singleLine = true,
+                            colors = tonalTextFieldColors()
                         )
 
                         LazyRow(
@@ -985,93 +987,84 @@ fun AdminDashboardScreen(
                                     ) {
                                         Surface(
                                             modifier = Modifier.size(38.dp),
-                                            shape = CircleShape,
-                                            color = if (user.role == "ADMIN") BrandCrimsonContainer else MaterialTheme.colorScheme.primaryContainer
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (user.role == "ADMIN") heroBlushContainerColor() else MaterialTheme.colorScheme.primaryContainer
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
                                                     text = user.bloodGroup.ifBlank { user.name.take(1).uppercase() },
                                                     fontWeight = FontWeight.ExtraBold,
                                                     fontSize = 13.sp,
-                                                    color = if (user.role == "ADMIN") BrandCrimson else MaterialTheme.colorScheme.onPrimaryContainer
+                                                    color = if (user.role == "ADMIN") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer
                                                 )
                                             }
                                         }
 
-                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Spacer(modifier = Modifier.width(12.dp))
 
-                                        Column(modifier = Modifier.weight(1f)) {
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
                                                 Text(
                                                     text = user.name,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 14.sp,
+                                                    style = MaterialTheme.typography.bodyLarge,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier = Modifier.weight(1f, fill = false)
                                                 )
 
-                                                Spacer(modifier = Modifier.width(8.dp))
-
-                                                val isSuspended = user.accountStatus.equals("SUSPENDED", ignoreCase = true)
-                                                Surface(
-                                                    shape = RoundedCornerShape(6.dp),
-                                                    color = if (isSuspended) MaterialTheme.colorScheme.errorContainer else StatusAvailable.copy(alpha = 0.15f)
-                                                ) {
-                                                    Text(
-                                                        text = if (isSuspended) "SUSPENDED" else "ACTIVE",
-                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                                        fontSize = 9.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = if (isSuspended) MaterialTheme.colorScheme.error else StatusAvailable,
-                                                        maxLines = 1,
-                                                        softWrap = false
+                                                val isSuspended = user.accountStatus.equals("SUSPENDED", ignoreCase = true) || user.accountStatus.equals("BLOCKED", ignoreCase = true)
+                                                if (isSuspended) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = MaterialTheme.colorScheme.errorContainer
+                                                    ) {
+                                                        Text(
+                                                            text = "Suspended",
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                                            maxLines = 1,
+                                                            softWrap = false
+                                                        )
+                                                    }
+                                                } else {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(6.dp)
+                                                            .clip(CircleShape)
+                                                            .background(StatusAvailable)
                                                     )
                                                 }
                                             }
 
-                                            Spacer(modifier = Modifier.height(3.dp))
-
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = user.email,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    fontSize = 11.sp,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.weight(1f, fill = false)
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Surface(
-                                                    shape = RoundedCornerShape(4.dp),
-                                                    color = MaterialTheme.colorScheme.surfaceVariant
-                                                ) {
-                                                    Text(
-                                                        text = user.role,
-                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-                                                        fontSize = 9.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
+                                            val roleLabel = when (user.role.uppercase()) {
+                                                "ADMIN" -> "Admin"
+                                                "COORDINATOR" -> "Coordinator"
+                                                else -> "Donor"
                                             }
+                                            Text(
+                                                text = if (user.email.isNotBlank()) "${user.email} · $roleLabel" else roleLabel,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
                                         }
 
-                                        IconButton(
-                                            onClick = { selectedUserForAction = user },
-                                            modifier = Modifier.size(32.dp)
-                                        ) {
-                                            Icon(Icons.Default.MoreVert, contentDescription = "Manage User", modifier = Modifier.size(18.dp))
-                                        }
+                                        Icon(
+                                            Icons.Outlined.ChevronRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                            modifier = Modifier.size(18.dp)
+                                        )
                                     }
                                 }
                                 }
@@ -1375,18 +1368,19 @@ fun AdminDashboardScreen(
                 title = { Text("Onboard Coordinator", fontWeight = FontWeight.Bold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = cName, onValueChange = { cName = it }, label = { Text("Full Name") }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = cEmail, onValueChange = { cEmail = it }, label = { Text("Official Email") }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = cMobile, onValueChange = { cMobile = it }, label = { Text("Mobile Number") }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = cStaffId, onValueChange = { cStaffId = it }, label = { Text("Hospital Staff ID") }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        TextField(value = cName, onValueChange = { cName = it }, label = { Text("Full Name") }, singleLine = true, shape = RoundedCornerShape(14.dp), colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth())
+                        TextField(value = cEmail, onValueChange = { cEmail = it }, label = { Text("Official Email") }, singleLine = true, shape = RoundedCornerShape(14.dp), colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth())
+                        TextField(value = cMobile, onValueChange = { cMobile = it }, label = { Text("Mobile Number") }, singleLine = true, shape = RoundedCornerShape(14.dp), colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth())
+                        TextField(value = cStaffId, onValueChange = { cStaffId = it }, label = { Text("Hospital Staff ID") }, singleLine = true, shape = RoundedCornerShape(14.dp), colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth())
                         ExposedDropdownMenuBox(expanded = cExpanded, onExpandedChange = { cExpanded = !cExpanded }) {
-                            OutlinedTextField(
+                            TextField(
                                 value = cHospital?.name ?: "Select Hospital",
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text("Assigned Hospital") },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = cExpanded) },
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface),
                                 modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                             )
                             ExposedDropdownMenu(expanded = cExpanded, onDismissRequest = { cExpanded = false }) {
@@ -1504,28 +1498,31 @@ fun AdminDashboardScreen(
                 title = { Text("Edit Hospital", fontWeight = FontWeight.Bold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(
+                        TextField(
                             value = name,
                             onValueChange = { name = it },
                             label = { Text("Hospital Name") },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface),
                             modifier = Modifier.fillMaxWidth()
                         )
-                        OutlinedTextField(
+                        TextField(
                             value = address,
                             onValueChange = { address = it },
                             label = { Text("Address") },
                             maxLines = 2,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface),
                             modifier = Modifier.fillMaxWidth()
                         )
-                        OutlinedTextField(
+                        TextField(
                             value = phone,
                             onValueChange = { phone = it },
                             label = { Text("Contact Phone") },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface),
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(
@@ -1813,40 +1810,44 @@ fun AddHospitalDialog(
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
 
-                OutlinedTextField(
+                TextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Hospital Name") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                 )
 
-                OutlinedTextField(
+                TextField(
                     value = address,
                     onValueChange = { address = it },
                     label = { Text("Address / District") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                 )
 
-                OutlinedTextField(
+                TextField(
                     value = phone,
                     onValueChange = { phone = it },
                     label = { Text("Contact Phone") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                 )
 
-                OutlinedTextField(
+                TextField(
                     value = city,
                     onValueChange = { city = it },
                     label = { Text("City (Odisha)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                 )
             }
         },
@@ -1907,52 +1908,140 @@ fun ManageUserDialog(
     val coroutineScope = rememberCoroutineScope()
     val apiRepo = remember { ApiRepository.getInstance() }
     var selectedRole by remember { mutableStateOf(user.role) }
-    var selectedHospital by remember { mutableStateOf<HospitalModel?>(hospitals.firstOrNull()) }
+    var selectedHospital by remember { mutableStateOf<HospitalModel?>(hospitals.firstOrNull { it.isActive } ?: hospitals.firstOrNull()) }
     var isSubmitting by remember { mutableStateOf(false) }
+    val isSuspended = user.accountStatus.equals("SUSPENDED", ignoreCase = true) || user.accountStatus.equals("BLOCKED", ignoreCase = true)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(24.dp),
-        title = { Text("Manage User: ${user.name}", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Current: ${user.email} • ${user.role} (${user.accountStatus})", style = MaterialTheme.typography.bodySmall)
-
-                HorizontalDivider()
-
-                Text("Assign Role:", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("DONOR", "COORDINATOR", "ADMIN").forEach { r ->
-                        FilterChip(
-                            selected = selectedRole == r,
-                            onClick = { selectedRole = r },
-                            label = { Text(r, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+    ModalBottomSheet(
+        onDismissRequest = { if (!isSubmitting) onDismiss() },
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp)
+                .navigationBarsPadding()
+                .imePadding(),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Header: Avatar + Name + Email + Status
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    modifier = Modifier.size(44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (user.role == "ADMIN") heroBlushContainerColor() else MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = user.bloodGroup.ifBlank { user.name.take(1).uppercase() },
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.sp,
+                            color = if (user.role == "ADMIN") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
                 }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = user.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = user.email,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (isSuspended) MaterialTheme.colorScheme.errorContainer else StatusAvailable.copy(alpha = 0.14f)
+                ) {
+                    Text(
+                        text = if (isSuspended) "Suspended" else "Active",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isSuspended) MaterialTheme.colorScheme.error else StatusAvailable
+                    )
+                }
+            }
 
-                if (selectedRole == "COORDINATOR" && hospitals.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("Assign to Hospital Facility:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    var expanded by remember { mutableStateOf(false) }
+            // Role Selector: Full-width 3-option segmented pills
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Role",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("DONOR" to "Donor", "COORDINATOR" to "Coordinator", "ADMIN" to "Admin").forEach { (roleKey, roleLabel) ->
+                        val selected = selectedRole == roleKey
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { selectedRole = roleKey },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) heroBlushContainerColor() else MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = androidx.compose.foundation.BorderStroke(
+                                0.5.dp,
+                                if (selected) heroBlushBorderColor() else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                            )
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = roleLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (selectedRole == "COORDINATOR" && hospitals.isNotEmpty()) {
+                var expanded by remember { mutableStateOf(false) }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Assigned Hospital",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     ExposedDropdownMenuBox(
                         expanded = expanded,
                         onExpandedChange = { expanded = it }
                     ) {
-                        OutlinedTextField(
+                        TextField(
                             value = selectedHospital?.name ?: "Select Hospital",
                             onValueChange = {},
                             readOnly = true,
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                             modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(16.dp),
+                            colors = tonalTextFieldColors()
                         )
                         ExposedDropdownMenu(
                             expanded = expanded,
                             onDismissRequest = { expanded = false }
                         ) {
-                            hospitals.forEach { h ->
+                            hospitals.filter { it.isActive }.forEach { h ->
                                 DropdownMenuItem(
                                     text = { Text(h.name, fontSize = 13.sp) },
                                     onClick = {
@@ -1964,51 +2053,73 @@ fun ManageUserDialog(
                         }
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Text("Account Access:", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Button(
+            // Action Row: Suspend / Reactivate + Save
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                FilledTonalButton(
+                    enabled = !isSubmitting,
                     onClick = {
-                        val newStatus = if (user.accountStatus == "ACTIVE") "SUSPENDED" else "ACTIVE"
+                        isSubmitting = true
+                        val newStatus = if (isSuspended) "ACTIVE" else "SUSPENDED"
                         coroutineScope.launch {
                             apiRepo.updateAdminUserStatus(user.id, newStatus)
+                            isSubmitting = false
                             onUpdated()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (user.accountStatus == "ACTIVE") MaterialTheme.colorScheme.error else StatusAvailable
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = if (isSuspended) StatusAvailable.copy(alpha = 0.14f) else MaterialTheme.colorScheme.errorContainer,
+                        contentColor = if (isSuspended) StatusAvailable else MaterialTheme.colorScheme.onErrorContainer
                     ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f).height(50.dp)
                 ) {
-                    Text(if (user.accountStatus == "ACTIVE") "Suspend User Account" else "Activate Account", color = Color.White)
+                    Text(
+                        text = if (isSuspended) "Reactivate" else "Suspend",
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        isSubmitting = true
+                        coroutineScope.launch {
+                            val hospId = if (selectedRole == "COORDINATOR") selectedHospital?.id else null
+                            val hospName = if (selectedRole == "COORDINATOR") selectedHospital?.name else null
+                            apiRepo.updateAdminUserRole(user.id, selectedRole, hospId, hospName)
+                            isSubmitting = false
+                            onUpdated()
+                        }
+                    },
+                    enabled = !isSubmitting,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1.2f).height(50.dp)
+                ) {
+                    if (isSubmitting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text("Save", fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    isSubmitting = true
-                    coroutineScope.launch {
-                        val hospId = if (selectedRole == "COORDINATOR") selectedHospital?.id else null
-                        val hospName = if (selectedRole == "COORDINATOR") selectedHospital?.name else null
-                        apiRepo.updateAdminUserRole(user.id, selectedRole, hospId, hospName)
-                        isSubmitting = false
-                        onUpdated()
-                    }
-                },
-                enabled = !isSubmitting,
-                colors = ButtonDefaults.buttonColors(containerColor = BrandCrimson),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text("Save Role Changes", color = Color.White)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+    }
 }
 
 @Composable
@@ -2046,80 +2157,88 @@ fun AddCampDialog(
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
 
-                OutlinedTextField(
+                TextField(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text("Camp Title / Drive Name") },
                     placeholder = { Text("e.g. Mega Voluntary Blood Drive") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                 )
 
-                OutlinedTextField(
+                TextField(
                     value = organizer,
                     onValueChange = { organizer = it },
                     label = { Text("Organizer Organization") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                 )
 
-                OutlinedTextField(
+                TextField(
                     value = venue,
                     onValueChange = { venue = it },
                     label = { Text("Venue Address") },
                     placeholder = { Text("e.g. Exhibition Ground, Unit-3") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    TextField(
                         value = city,
                         onValueChange = { city = it },
                         label = { Text("City") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                     )
-                    OutlinedTextField(
+                    TextField(
                         value = targetUnits,
                         onValueChange = { targetUnits = it },
                         label = { Text("Target Units") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                     )
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    TextField(
                         value = startDate,
                         onValueChange = { startDate = it },
                         label = { Text("Start Date") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                     )
-                    OutlinedTextField(
+                    TextField(
                         value = endDate,
                         onValueChange = { endDate = it },
                         label = { Text("End Date") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                     )
                 }
 
-                OutlinedTextField(
+                TextField(
                     value = phone,
                     onValueChange = { phone = it },
                     label = { Text("Contact Phone") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                 )
             }
         },

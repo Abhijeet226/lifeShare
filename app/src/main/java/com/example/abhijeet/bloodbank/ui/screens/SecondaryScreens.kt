@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import com.example.abhijeet.bloodbank.ui.components.tonalTextFieldColors
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1302,12 +1303,13 @@ fun SettingScreen(
                 title = { Text("Server Configuration", fontWeight = FontWeight.Bold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(
+                        TextField(
                             value = serverUrlInput,
                             onValueChange = { serverUrlInput = it },
                             label = { Text("API Base URL") },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(14.dp),
+                            colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                         )
 
                         healthPingStatus?.let {
@@ -1688,12 +1690,13 @@ fun FeedbackScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    OutlinedTextField(
+                    TextField(
                         value = feedbackText,
                         onValueChange = { feedbackText = it },
                         label = { Text("Your Message or Feature Request") },
                         modifier = Modifier.fillMaxWidth().height(160.dp),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(16.dp),
+                        colors = tonalTextFieldColors(MaterialTheme.colorScheme.surface)
                     )
                 }
             }
