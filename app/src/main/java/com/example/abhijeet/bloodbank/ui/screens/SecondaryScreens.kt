@@ -655,6 +655,7 @@ fun SettingScreen(
     val coroutineScope = rememberCoroutineScope()
     val dataManager = remember { DataManager.getInstance(context) }
     val apiRepo = remember { ApiRepository.getInstance() }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var currentUser by remember { mutableStateOf(dataManager.getCurrentUser()) }
     var biometricEnabled by remember { mutableStateOf(dataManager.isBiometricEnabled) }
@@ -686,7 +687,7 @@ fun SettingScreen(
                 }
                 is NetworkResult.Error -> {
                     onFailure()
-                    Toast.makeText(context, "Could not save setting: ${res.message}", Toast.LENGTH_SHORT).show()
+                    coroutineScope.launch { snackbarHostState.showSnackbar("Could not save setting: ${res.message}") }
                 }
                 is NetworkResult.Loading -> {}
             }
@@ -732,6 +733,7 @@ fun SettingScreen(
     }
 
     Scaffold(
+        snackbarHost = { com.example.abhijeet.bloodbank.ui.components.LifeShareSnackbarHost(snackbarHostState) },
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.background,
@@ -808,7 +810,7 @@ fun SettingScreen(
                             checked = biometricEnabled,
                             onCheckedChange = { enabled ->
                                 if (!com.example.abhijeet.bloodbank.data.repository.BiometricHelper.isBiometricAvailable(context)) {
-                                    Toast.makeText(context, "Biometric hardware is not available or not enrolled on this device", Toast.LENGTH_LONG).show()
+                                    coroutineScope.launch { snackbarHostState.showSnackbar("Biometric hardware is not available or not enrolled on this device") }
                                     return@LifeShareSwitch
                                 }
                                 val activity = context as? androidx.fragment.app.FragmentActivity
@@ -822,7 +824,7 @@ fun SettingScreen(
                                             dataManager.isBiometricEnabled = enabled
                                         },
                                         onError = { err ->
-                                            Toast.makeText(context, "Authentication failed: $err", Toast.LENGTH_SHORT).show()
+                                            coroutineScope.launch { snackbarHostState.showSnackbar("Authentication failed: $err") }
                                         }
                                     )
                                 }
@@ -964,7 +966,7 @@ fun SettingScreen(
                                 }
                                 context.startActivity(intent)
                             } catch (e: Exception) {
-                                Toast.makeText(context, "Could not open notification settings", Toast.LENGTH_SHORT).show()
+                                coroutineScope.launch { snackbarHostState.showSnackbar("Could not open notification settings") }
                             }
                         }
                         .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -1156,7 +1158,7 @@ fun SettingScreen(
                                                 if (restart != null) context.startActivity(restart)
                                             }
                                             is NetworkResult.Error -> {
-                                                Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                                                coroutineScope.launch { snackbarHostState.showSnackbar(res.message) }
                                             }
                                             is NetworkResult.Loading -> {}
                                         }
@@ -1171,7 +1173,7 @@ fun SettingScreen(
                                         subtitle = "Verify your identity to permanently delete your account",
                                         onSuccess = { executeDelete() },
                                         onError = { err ->
-                                            Toast.makeText(context, "Verification cancelled: $err", Toast.LENGTH_SHORT).show()
+                                            coroutineScope.launch { snackbarHostState.showSnackbar("Verification cancelled: $err") }
                                         }
                                     )
                                 } else {
@@ -1282,7 +1284,7 @@ fun SettingScreen(
                             showClearCacheDialog = false
                             coroutineScope.launch {
                                 dataManager.clearOfflineCache()
-                                Toast.makeText(context, "Offline cache cleared", Toast.LENGTH_SHORT).show()
+                                coroutineScope.launch { snackbarHostState.showSnackbar("Offline cache cleared") }
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
@@ -1374,7 +1376,7 @@ fun SettingScreen(
                             try {
                                 context.startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
                             } catch (e: Exception) {
-                                Toast.makeText(context, "Could not open Location settings", Toast.LENGTH_SHORT).show()
+                                coroutineScope.launch { snackbarHostState.showSnackbar("Could not open Location settings") }
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)

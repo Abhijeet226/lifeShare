@@ -58,6 +58,7 @@ fun EmergencyChatScreen(
 
     val haptic = LocalHapticFeedback.current
     val listState = rememberLazyListState()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
     var fleetTracking by remember { mutableStateOf<EmergencyTrackingResponse?>(null) }
@@ -217,11 +218,11 @@ fun EmergencyChatScreen(
                     if (isRealNetworkFailure(res)) {
                         isOffline = true
                         offlineQueue.add(optimisticMsg)
-                        Toast.makeText(context, "Network offline: Message queued for auto-sync", Toast.LENGTH_SHORT).show()
+                        coroutineScope.launch { snackbarHostState.showSnackbar("Network offline: Message queued for auto-sync") }
                     } else {
                         isOffline = false
                         messages = messages.filter { it.id != optimisticMsg.id }
-                        Toast.makeText(context, res.message.orEmpty(), Toast.LENGTH_SHORT).show()
+                        coroutineScope.launch { snackbarHostState.showSnackbar(res.message.orEmpty()) }
                     }
                 }
                 is NetworkResult.Loading -> {}
@@ -274,11 +275,11 @@ fun EmergencyChatScreen(
                     if (isRealNetworkFailure(res)) {
                         isOffline = true
                         offlineQueue.add(optimisticMsg)
-                        Toast.makeText(context, "Network offline: Milestone queued for auto-sync", Toast.LENGTH_SHORT).show()
+                        coroutineScope.launch { snackbarHostState.showSnackbar("Network offline: Milestone queued for auto-sync") }
                     } else {
                         isOffline = false
                         messages = messages.filter { it.id != optimisticMsg.id }
-                        Toast.makeText(context, res.message.orEmpty(), Toast.LENGTH_SHORT).show()
+                        coroutineScope.launch { snackbarHostState.showSnackbar(res.message.orEmpty()) }
                     }
                 }
                 is NetworkResult.Loading -> {}
@@ -287,6 +288,7 @@ fun EmergencyChatScreen(
     }
 
     Scaffold(
+        snackbarHost = { com.example.abhijeet.bloodbank.ui.components.LifeShareSnackbarHost(snackbarHostState) },
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.background,
@@ -532,7 +534,7 @@ fun EmergencyChatScreen(
                                 onCopyText = { text ->
                                     clipboard.setText(AnnotatedString(text))
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    Toast.makeText(context, "Message copied", Toast.LENGTH_SHORT).show()
+                                    coroutineScope.launch { snackbarHostState.showSnackbar("Message copied") }
                                 }
                             )
                         }

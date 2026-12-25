@@ -78,6 +78,7 @@ fun EmergencyDetailScreen(
     val apiRepo = remember { ApiRepository.getInstance() }
     val dataManager = remember { DataManager.getInstance(context) }
     val currentUser = remember { dataManager.getCurrentUser() }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var detailResponse by remember { mutableStateOf<EmergencyDetailResponse?>(null) }
     var unavailableMessage by remember { mutableStateOf<String?>(null) }
@@ -121,12 +122,12 @@ fun EmergencyDetailScreen(
             when (val res = apiRepo.updateJourneyStatus(emergencyId, action, userLoc?.first, userLoc?.second)) {
                 is NetworkResult.Success -> {
                     isActionLoading = false
-                    Toast.makeText(context, res.data, Toast.LENGTH_SHORT).show()
+                    snackbarHostState.showSnackbar(res.data)
                     loadDetail()
                 }
                 is NetworkResult.Error -> {
                     isActionLoading = false
-                    Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                    snackbarHostState.showSnackbar(res.message)
                 }
                 is NetworkResult.Loading -> {}
             }
@@ -141,12 +142,12 @@ fun EmergencyDetailScreen(
             when (val res = apiRepo.resolveEmergency(emergencyId)) {
                 is NetworkResult.Success -> {
                     isActionLoading = false
-                    Toast.makeText(context, "🎉 Emergency marked as Fulfilled! Thank you to all donors.", Toast.LENGTH_LONG).show()
+                    snackbarHostState.showSnackbar("Emergency marked as Fulfilled! Thank you to all donors.")
                     loadDetail()
                 }
                 is NetworkResult.Error -> {
                     isActionLoading = false
-                    Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                    snackbarHostState.showSnackbar(res.message)
                 }
                 is NetworkResult.Loading -> {}
             }
@@ -164,7 +165,7 @@ fun EmergencyDetailScreen(
                 }
                 is NetworkResult.Error -> {
                     isActionLoading = false
-                    Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                    snackbarHostState.showSnackbar(res.message)
                 }
                 is NetworkResult.Loading -> {}
             }
@@ -221,7 +222,7 @@ fun EmergencyDetailScreen(
                 val webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng")
                 context.startActivity(Intent(Intent.ACTION_VIEW, webUri))
             } catch (_: Exception) {
-                Toast.makeText(context, "No maps app available", Toast.LENGTH_SHORT).show()
+                coroutineScope.launch { snackbarHostState.showSnackbar("No maps app available") }
             }
         }
     }
@@ -248,6 +249,7 @@ fun EmergencyDetailScreen(
     }
 
     Scaffold(
+        snackbarHost = { com.example.abhijeet.bloodbank.ui.components.LifeShareSnackbarHost(snackbarHostState) },
         bottomBar = {
             val activeEmergency = detailResponse?.emergency
             val isReqOrCoord = activeEmergency != null && unavailableMessage == null &&
