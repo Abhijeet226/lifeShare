@@ -13,20 +13,127 @@ function getTransporter() {
   }
 
   // Custom SMTP Host vs Well-known Service (e.g., Gmail, Outlook)
+  const timeouts = {
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 10000
+  };
+
   if (process.env.SMTP_HOST) {
     return nodemailer.createTransport({
       host: process.env.SMTP_HOST,
       port: parseInt(process.env.SMTP_PORT || '587', 10),
       secure: process.env.SMTP_SECURE === 'true',
       auth: { user, pass },
-      tls: { rejectUnauthorized: false }
+      tls: { rejectUnauthorized: false },
+      ...timeouts
     });
   }
 
   return nodemailer.createTransport({
     service: process.env.SMTP_SERVICE || 'gmail',
-    auth: { user, pass }
+    auth: { user, pass },
+    ...timeouts
   });
+}
+
+function parseFromHeader(rawFrom, fallbackEmail = '', fallbackName = 'LifeShare Blood Bank') {
+  const value = (rawFrom || '').trim();
+  const match = value.match(/^"?([^"<]+)"?\s*<([^>]+)>$/);
+  if (match) {
+    return { name: match[1].trim() || fallbackName, email: match[2].trim() };
+  }
+  if (value.includes('@')) {
+    return { name: fallbackName, email: value };
+  }
+  return { name: fallbackName, email: fallbackEmail };
+}
+
+async function fetchWithTimeout(url, options, timeoutMs = 10000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function sendViaBrevo({ toEmail, subject, text, html }) {
+  const apiKey = process.env.BREVO_API_KEY;
+  if (!apiKey) return null;
+
+  const parsedFrom = parseFromHeader(process.env.SMTP_FROM, process.env.SMTP_USER || '');
+  const senderEmail = (process.env.BREVO_SENDER_EMAIL || parsedFrom.email || '').trim();
+  const senderName = (process.env.BREVO_SENDER_NAME || parsedFrom.name || 'LifeShare Blood Bank').trim();
+
+  if (!senderEmail) {
+    throw new Error('BREVO_SENDER_EMAIL (or SMTP_USER/SMTP_FROM) is required when BREVO_API_KEY is set');
+  }
+
+  const response = await fetchWithTimeout('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'api-key': apiKey,
+      'Content-Type': 'application/json',
+      'Accept': 'application/json'
+    },
+    body: JSON.stringify({
+      sender: { name: senderName, email: senderEmail },
+      to: [{ email: toEmail }],
+      subject,
+      htmlContent: html,
+      textContent: text
+    })
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(`Brevo API ${response.status}: ${data.message || JSON.stringify(data)}`);
+  }
+
+  return {
+    success: true,
+    simulated: false,
+    provider: 'brevo',
+    messageId: data.messageId || null,
+    message: `Real email successfully delivered to ${toEmail}`
+  };
+}
+
+async function sendViaResend({ toEmail, subject, text, html }) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) return null;
+
+  const from = (process.env.RESEND_FROM || process.env.SMTP_FROM || 'LifeShare Blood Bank <onboarding@resend.dev>').trim();
+
+  const response = await fetchWithTimeout('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      from,
+      to: [toEmail],
+      subject,
+      html,
+      text
+    })
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(`Resend API ${response.status}: ${data.message || JSON.stringify(data)}`);
+  }
+
+  return {
+    success: true,
+    simulated: false,
+    provider: 'resend',
+    messageId: data.id || null,
+    message: `Real email successfully delivered to ${toEmail}`
+  };
 }
 
 /**
@@ -99,51 +206,85 @@ async function sendOtpEmail(toEmail, otp, purpose = 'Verification') {
   }
 
   const cleanEmail = toEmail.trim().toLowerCase();
-  const transporter = getTransporter();
+  const subject = `LifeShare ${purpose} code`;
+  const text = `Your LifeShare ${purpose} verification code is: ${otp}. It will expire in 10 minutes. Never share this code.`;
+  const html = createOtpEmailHtml(otp, purpose, cleanEmail);
 
-  if (!transporter) {
-    console.warn(`\n=============================================================`);
-    console.warn(`📧 [REAL EMAIL OTP SIMULATION]`);
-    console.warn(`Recipient: ${cleanEmail}`);
-    console.warn(`Purpose:   ${purpose}`);
-    console.warn(`OTP Code:  👉  ${otp}  👈`);
-    console.warn(`To send LIVE emails to inboxes, add SMTP_USER & SMTP_PASS in backend/.env`);
-    console.warn(`=============================================================\n`);
+  const errors = [];
 
-    return {
-      success: true,
-      simulated: true,
-      message: `OTP generated. Configure SMTP_USER and SMTP_PASS in .env for live inbox delivery.`
-    };
+  // 1. Primary: Brevo HTTPS API (port 443 — works on Render free tier)
+  if (process.env.BREVO_API_KEY) {
+    try {
+      const res = await sendViaBrevo({ toEmail: cleanEmail, subject, text, html });
+      console.log(`✅ [EMAIL SENT - BREVO] Delivered OTP to ${cleanEmail} (MsgID: ${res.messageId})`);
+      return res;
+    } catch (err) {
+      errors.push(`Brevo: ${err.message}`);
+      console.warn(`⚠️ [BREVO FAILED] ${err.message} — trying fallback...`);
+    }
   }
 
-  try {
-    const fromAddress = process.env.SMTP_FROM || `"LifeShare Blood Bank" <${process.env.SMTP_USER}>`;
-    const mailOptions = {
-      from: fromAddress,
-      to: cleanEmail,
-      subject: `LifeShare ${purpose} code`,
-      text: `Your LifeShare ${purpose} verification code is: ${otp}. It will expire in 10 minutes. Never share this code.`,
-      html: createOtpEmailHtml(otp, purpose, cleanEmail)
-    };
+  // 2. Fallback: Resend HTTPS API (port 443 — works on Render free tier)
+  if (process.env.RESEND_API_KEY) {
+    try {
+      const res = await sendViaResend({ toEmail: cleanEmail, subject, text, html });
+      console.log(`✅ [EMAIL SENT - RESEND] Delivered OTP to ${cleanEmail} (MsgID: ${res.messageId})`);
+      return res;
+    } catch (err) {
+      errors.push(`Resend: ${err.message}`);
+      console.warn(`⚠️ [RESEND FAILED] ${err.message} — trying SMTP fallback...`);
+    }
+  }
 
-    const info = await transporter.sendMail(mailOptions);
-    console.log(`✅ [LIVE EMAIL SENT] Successfully delivered OTP to ${cleanEmail} (MsgID: ${info.messageId})`);
+  // 3. Local / Legacy Fallback: SMTP via Nodemailer (with 8s connection timeout)
+  const transporter = getTransporter();
+  if (transporter) {
+    try {
+      const fromAddress = process.env.SMTP_FROM || `"LifeShare Blood Bank" <${process.env.SMTP_USER}>`;
+      const info = await transporter.sendMail({
+        from: fromAddress,
+        to: cleanEmail,
+        subject,
+        text,
+        html
+      });
+      console.log(`✅ [LIVE EMAIL SENT - SMTP] Successfully delivered OTP to ${cleanEmail} (MsgID: ${info.messageId})`);
 
-    return {
-      success: true,
-      simulated: false,
-      messageId: info.messageId,
-      message: `Real email successfully delivered to ${cleanEmail}`
-    };
-  } catch (error) {
-    console.error(`❌ [EMAIL DISPATCH ERROR] Failed to send email to ${cleanEmail}:`, error.message);
+      return {
+        success: true,
+        simulated: false,
+        provider: 'smtp',
+        messageId: info.messageId,
+        message: `Real email successfully delivered to ${cleanEmail}`
+      };
+    } catch (error) {
+      errors.push(`SMTP: ${error.message}`);
+      console.error(`❌ [EMAIL DISPATCH ERROR] Failed to send email to ${cleanEmail}:`, error.message);
+    }
+  }
+
+  if (errors.length > 0) {
     return {
       success: false,
-      error: error.message,
-      message: `Failed to deliver email: ${error.message}`
+      simulated: true,
+      error: errors.join(' | '),
+      message: `Failed to deliver email: ${errors.join(' | ')}`
     };
   }
+
+  console.warn(`\n=============================================================`);
+  console.warn(`📧 [REAL EMAIL OTP SIMULATION]`);
+  console.warn(`Recipient: ${cleanEmail}`);
+  console.warn(`Purpose:   ${purpose}`);
+  console.warn(`OTP Code:  👉  ${otp}  👈`);
+  console.warn(`Configure BREVO_API_KEY, RESEND_API_KEY, or SMTP_USER/SMTP_PASS for live emails.`);
+  console.warn(`=============================================================\n`);
+
+  return {
+    success: true,
+    simulated: true,
+    message: `OTP generated. Configure BREVO_API_KEY, RESEND_API_KEY, or SMTP in env for live inbox delivery.`
+  };
 }
 
 module.exports = {
