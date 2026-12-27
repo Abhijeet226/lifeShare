@@ -126,12 +126,14 @@ fun CreateEmergencyScreen(
             else -> {}
         }
 
-        // 3. Auto-Fetch GPS Coordinates
-        val loc = LocationHelper.getCurrentLocation(context)
-        loc?.let {
-            deviceLat = it.first
-            deviceLng = it.second
-            hasGpsLocation = true
+        // 3. Auto-Fetch GPS Coordinates only if Live GPS Sharing is enabled in Settings
+        if (dataManager.isLocationSharingEnabled) {
+            val loc = LocationHelper.getCurrentLocation(context)
+            loc?.let {
+                deviceLat = it.first
+                deviceLng = it.second
+                hasGpsLocation = true
+            }
         }
     }
 
@@ -415,16 +417,23 @@ fun CreateEmergencyScreen(
                     }
 
                     // Live GPS Status Indicator
+                    val usingHospitalGps = selectedHospital != null
+                    val gpsLocked = usingHospitalGps || hasGpsLocation
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            if (hasGpsLocation) Icons.Default.GpsFixed else Icons.Default.GpsNotFixed,
+                            if (gpsLocked) Icons.Default.GpsFixed else Icons.Default.GpsNotFixed,
                             contentDescription = null,
-                            tint = if (hasGpsLocation) StatusAvailable else MaterialTheme.colorScheme.outline,
+                            tint = if (gpsLocked) StatusAvailable else MaterialTheme.colorScheme.outline,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (hasGpsLocation) "GPS Coordinates Locked: ${String.format("%.4f, %.4f", deviceLat, deviceLng)}" else "Using City Default Coordinates",
+                            text = when {
+                                usingHospitalGps -> "Using Selected Hospital Location"
+                                hasGpsLocation -> "GPS Coordinates Locked: ${String.format("%.4f, %.4f", deviceLat, deviceLng)}"
+                                !dataManager.isLocationSharingEnabled -> "GPS Sharing Off — Using City Default"
+                                else -> "Using City Default Coordinates"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

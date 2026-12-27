@@ -367,6 +367,19 @@ class ApiRepository private constructor() {
         }
     }
 
+    suspend fun clearLocation(): NetworkResult<String> {
+        val request = Request.Builder()
+            .url("$baseUrl/users/location")
+            .delete()
+            .build()
+
+        return when (val res = executeRequest(request)) {
+            is NetworkResult.Success -> NetworkResult.Success("Location cleared")
+            is NetworkResult.Error -> res
+            is NetworkResult.Loading -> NetworkResult.Loading
+        }
+    }
+
     suspend fun updateAvailability(isAvailable: Boolean): NetworkResult<Boolean> {
         val payload = JsonObject().apply { addProperty("isAvailable", isAvailable) }
         val request = Request.Builder()

@@ -861,6 +861,24 @@ fun SettingScreen(
                             checked = locationSharingEnabled,
                             onCheckedChange = { enabled ->
                                 if (enabled) {
+                                    val hasFine = androidx.core.content.ContextCompat.checkSelfPermission(
+                                        context,
+                                        android.Manifest.permission.ACCESS_FINE_LOCATION
+                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                    val hasCoarse = androidx.core.content.ContextCompat.checkSelfPermission(
+                                        context,
+                                        android.Manifest.permission.ACCESS_COARSE_LOCATION
+                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+                                    if (!hasFine && !hasCoarse) {
+                                        locationSharingEnabled = false
+                                        dataManager.isLocationSharingEnabled = false
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar("Grant location permission in App Settings to enable GPS sharing")
+                                        }
+                                        return@LifeShareSwitch
+                                    }
+
                                     val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? android.location.LocationManager
                                     val isGpsActive = locationManager?.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) == true ||
                                             locationManager?.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) == true
@@ -872,14 +890,29 @@ fun SettingScreen(
                                         dataManager.isLocationSharingEnabled = true
                                         coroutineScope.launch {
                                             val loc = com.example.abhijeet.bloodbank.data.repository.LocationHelper.getCurrentLocation(context)
-                                            loc?.let { l ->
-                                                apiRepo.updateLocation(l.first, l.second)
+                                            if (loc != null) {
+                                                when (apiRepo.updateLocation(loc.first, loc.second)) {
+                                                    is NetworkResult.Success -> snackbarHostState.showSnackbar("Live GPS location synced")
+                                                    else -> snackbarHostState.showSnackbar("GPS enabled — could not sync location right now")
+                                                }
+                                            } else {
+                                                snackbarHostState.showSnackbar("GPS enabled — waiting for a location fix")
                                             }
                                         }
                                     }
                                 } else {
                                     locationSharingEnabled = false
                                     dataManager.isLocationSharingEnabled = false
+                                    try {
+                                        com.example.abhijeet.bloodbank.data.service.DonorLocationBroadcasterService.stopBroadcasting(context)
+                                    } catch (_: Exception) {
+                                    }
+                                    coroutineScope.launch {
+                                        when (apiRepo.clearLocation()) {
+                                            is NetworkResult.Success -> snackbarHostState.showSnackbar("Live GPS sharing disabled")
+                                            else -> snackbarHostState.showSnackbar("Live GPS sharing disabled on this device")
+                                        }
+                                    }
                                 }
                             }
                         )

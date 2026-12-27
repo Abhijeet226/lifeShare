@@ -7,6 +7,25 @@ const { getCooldownCutoffDate } = require('./cooldownService');
 
 const RADIUS_STAGES_METERS = [5000, 10000, 20000, 30000];
 const MAX_DONORS_PER_BATCH = 10;
+const MAX_TOTAL_NOTIFIED = 30;
+const STALE_LOCATION_DAYS = 7;
+const COMMITTED_STATUSES = ['ACCEPTED', 'TRAVELLING', 'ARRIVED', 'DONATED', 'COMPLETED'];
+const ACTIVE_PENDING_STATUSES = ['NOTIFIED', 'VIEWED'];
+
+/**
+ * Validate GeoJSON [lng, lat] coordinates (rejects missing, out-of-range, and [0, 0])
+ */
+function hasValidCoordinates(location) {
+  if (!location || !Array.isArray(location.coordinates) || location.coordinates.length !== 2) {
+    return false;
+  }
+  const [lng, lat] = location.coordinates;
+  if (typeof lng !== 'number' || typeof lat !== 'number' || !Number.isFinite(lng) || !Number.isFinite(lat)) {
+    return false;
+  }
+  if (lng === 0 && lat === 0) return false;
+  return lng >= -180 && lng <= 180 && lat >= -90 && lat <= 90;
+}
 
 /**
  * Transfusion compatibility matrix (Donor -> Recipient)
@@ -37,40 +56,57 @@ function getCompatibleDonorBloodGroups(recipientGroup) {
 /**
  * Progressive matching engine for an Emergency SOS request
  */
-async function findMatchingDonors(emergencyId, stageIndex = 0) {
+async function findMatchingDonors(emergencyId, stageIndex = 0, options = {}) {
   try {
+    const { onlyIfUnderTarget = false } = options;
     const emergency = await EmergencyRequest.findById(emergencyId);
     if (!emergency) {
       console.warn(`[MATCHING] Emergency ${emergencyId} not found`);
       return { count: 0, matched: [] };
     }
 
-    // Check current accepted count for multi-unit emergencies
-    const acceptedCount = await EmergencyResponse.countDocuments({
-      requestId: emergency._id,
-      status: 'ACCEPTED'
-    });
+    // Count all committed donor responses (not just ACCEPTED, so TRAVELLING/ARRIVED/DONATED stay counted)
+    const existingResponses = await EmergencyResponse.find({ requestId: emergency._id }).select('donorId status');
+    const committedCount = existingResponses.filter((r) => COMMITTED_STATUSES.includes(r.status)).length;
+    const pendingCount = existingResponses.filter((r) => ACTIVE_PENDING_STATUSES.includes(r.status)).length;
+    const totalNotifiedCount = existingResponses.length;
     const requiredUnits = emergency.unitsRequired || emergency.unitsNeeded || 1;
 
-    // Stop matching only if fully fulfilled, cancelled, or expired
-    if (emergency.isFulfilled || acceptedCount >= requiredUnits || ['CANCELLED', 'EXPIRED', 'COMPLETED', 'DONATION_COMPLETED'].includes(emergency.status)) {
-      console.log(`[MATCHING] Emergency ${emergencyId} is resolved (${acceptedCount}/${requiredUnits} accepted, status: ${emergency.status}). Halting matching.`);
-      return { count: 0, matched: [], status: emergency.status, acceptedCount, requiredUnits };
+    // Stop matching if fully fulfilled, cancelled, expired, or completed
+    if (
+      emergency.isFulfilled ||
+      committedCount >= requiredUnits ||
+      ['CANCELLED', 'EXPIRED', 'COMPLETED', 'DONATION_COMPLETED'].includes(emergency.status)
+    ) {
+      console.log(`[MATCHING] Emergency ${emergencyId} is resolved (${committedCount}/${requiredUnits} committed, status: ${emergency.status}). Halting matching.`);
+      return { count: 0, matched: [], status: emergency.status, acceptedCount: committedCount, requiredUnits };
     }
 
-    // Determine target coordinates [lng, lat]: Prefer authoritative hospitalLocation (where blood is needed), fallback to requestLocation
+    // Guard against over-notifying on DECLINED re-expansion
+    if (totalNotifiedCount >= MAX_TOTAL_NOTIFIED) {
+      console.log(`[MATCHING] Emergency ${emergencyId} hit max notified cap (${totalNotifiedCount}/${MAX_TOTAL_NOTIFIED}). Halting matching.`);
+      return { count: 0, matched: [], capped: true, totalNotifiedCount };
+    }
+
+    if (onlyIfUnderTarget && (committedCount + pendingCount) >= requiredUnits * 2) {
+      console.log(`[MATCHING] Emergency ${emergencyId} still has enough active candidates (${committedCount} committed, ${pendingCount} pending, ${requiredUnits} required). Skipping expansion.`);
+      return { count: 0, matched: [], skipped: true, committedCount, pendingCount, requiredUnits };
+    }
+
+    const remainingBatchBudget = Math.min(MAX_DONORS_PER_BATCH, MAX_TOTAL_NOTIFIED - totalNotifiedCount);
+
+    // Determine target coordinates [lng, lat]: Prefer valid hospitalLocation, fallback to valid requestLocation
     let coordinates = null;
-    if (emergency.hospitalLocation && emergency.hospitalLocation.coordinates && emergency.hospitalLocation.coordinates.length === 2) {
+    if (hasValidCoordinates(emergency.hospitalLocation)) {
       coordinates = emergency.hospitalLocation.coordinates;
-    } else if (emergency.requestLocation && emergency.requestLocation.coordinates && emergency.requestLocation.coordinates.length === 2) {
+    } else if (hasValidCoordinates(emergency.requestLocation)) {
       coordinates = emergency.requestLocation.coordinates;
     }
 
     const compatibleGroups = getCompatibleDonorBloodGroups(emergency.bloodGroup);
     const radiusMeters = RADIUS_STAGES_METERS[stageIndex] || emergency.searchRadiusMeters || 10000;
 
-    // Get list of donors already notified
-    const existingResponses = await EmergencyResponse.find({ requestId: emergency._id }).select('donorId');
+    // Exclude donors already notified for this emergency
     const excludedDonorIds = existingResponses.map((r) => r.donorId);
 
     // 1. Exclude requester by ID
@@ -98,11 +134,25 @@ async function findMatchingDonors(emergencyId, stageIndex = 0) {
     }
 
     let candidates = [];
+    let usedCityFallback = false;
     const cooldownCutoff = getCooldownCutoffDate();
+    const staleLocationCutoff = new Date(Date.now() - STALE_LOCATION_DAYS * 24 * 60 * 60 * 1000);
+
+    const eligibilityBaseQuery = {
+      _id: { $nin: excludedDonorIds },
+      isDeleted: { $ne: true },
+      isAvailable: true,
+      accountStatus: 'ACTIVE',
+      bloodGroup: { $in: compatibleGroups },
+      $or: [
+        { lastDonationDate: null },
+        { lastDonationDate: { $lte: cooldownCutoff } }
+      ]
+    };
 
     if (coordinates) {
       const [lng, lat] = coordinates;
-      // 1. Geospatial search via MongoDB $geoNear with Trust, Account & 90-Day Cooldown enforcement
+      // 1. Geospatial search via MongoDB $geoNear with Trust, Account, Deleted & 90-Day Cooldown enforcement
       candidates = await User.aggregate([
         {
           $geoNear: {
@@ -113,80 +163,120 @@ async function findMatchingDonors(emergencyId, stageIndex = 0) {
             distanceField: 'distanceMeters',
             maxDistance: radiusMeters,
             spherical: true,
-            query: {
-              _id: { $nin: excludedDonorIds },
-              isAvailable: true,
-              accountStatus: 'ACTIVE',
-              bloodGroup: { $in: compatibleGroups },
-              $or: [
-                { lastDonationDate: null },
-                { lastDonationDate: { $lte: cooldownCutoff } }
-              ]
-            }
+            query: eligibilityBaseQuery
           }
         },
         {
           $addFields: {
-            // 1. Prioritize direct blood group match over universal donors
-            isDirectMatch: { $cond: [{ $eq: ['$bloodGroup', emergency.bloodGroup] }, 1, 0] },
-            // 2. Prioritize verified donors
-            verificationRank: {
+            // 1. 3-tier compatibility rank: direct match (3) > compatible non-O- (2) > universal O- for non-O- patient (1)
+            compatibilityRank: {
               $cond: [
-                { $eq: ['$verificationStatus', 'DONOR_VERIFIED'] },
+                { $eq: ['$bloodGroup', emergency.bloodGroup] },
                 3,
-                { $cond: [{ $eq: ['$verificationStatus', 'PHONE_VERIFIED'] }, 2, 1] }
+                {
+                  $cond: [
+                    { $eq: ['$bloodGroup', 'O-'] },
+                    1,
+                    2
+                  ]
+                }
               ]
+            },
+            // 2. Verification rank (includes IDENTITY_VERIFIED)
+            verificationRank: {
+              $switch: {
+                branches: [
+                  { case: { $eq: ['$verificationStatus', 'DONOR_VERIFIED'] }, then: 4 },
+                  { case: { $eq: ['$verificationStatus', 'IDENTITY_VERIFIED'] }, then: 3 },
+                  { case: { $eq: ['$verificationStatus', 'PHONE_VERIFIED'] }, then: 2 }
+                ],
+                default: 1
+              }
             }
           }
         },
         {
           $sort: {
-            isDirectMatch: -1,
-            verificationRank: -1,
+            compatibilityRank: -1,
             distanceMeters: 1,
+            verificationRank: -1,
             locationUpdatedAt: -1,
             lastActiveAt: -1
           }
         },
         {
-          $limit: MAX_DONORS_PER_BATCH
+          $limit: remainingBatchBudget
         }
       ]);
-    } else {
-      // Fallback to cityId matching if no GPS coordinates on request
-      const cityQuery = emergency.cityId ? { cityId: emergency.cityId } : {};
+    } else if (emergency.cityId) {
+      // No valid GPS coordinates on request: match by cityId
+      usedCityFallback = true;
       candidates = await User.find({
-        _id: { $nin: excludedDonorIds },
-        isAvailable: true,
-        accountStatus: 'ACTIVE',
-        bloodGroup: { $in: compatibleGroups },
-        ...cityQuery,
-        $or: [
-          { lastDonationDate: null },
-          { lastDonationDate: { $lte: cooldownCutoff } }
-        ]
+        ...eligibilityBaseQuery,
+        cityId: emergency.cityId
       })
-        .sort({ updatedAt: -1 })
-        .limit(MAX_DONORS_PER_BATCH);
+        .sort({ lastActiveAt: -1, updatedAt: -1 })
+        .limit(remainingBatchBudget);
     }
 
     if (!candidates || candidates.length === 0) {
-      console.log(`[MATCHING] Stage ${stageIndex + 1} (${radiusMeters / 1000} km): 0 donors found for ${emergency.bloodGroup}.`);
-      if (stageIndex < RADIUS_STAGES_METERS.length - 1) {
-        // Expand to next stage radius
-        return findMatchingDonors(emergencyId, stageIndex + 1);
-      } else {
+      if (coordinates) {
+        console.log(`[MATCHING] Stage ${stageIndex + 1} (${radiusMeters / 1000} km): 0 donors found for ${emergency.bloodGroup}.`);
+        if (stageIndex < RADIUS_STAGES_METERS.length - 1) {
+          // Expand to next stage radius
+          return findMatchingDonors(emergencyId, stageIndex + 1, options);
+        }
+
+        // GPS-safe cityId fallback: ONLY after 30 km sweep finds 0, and ONLY for donors with missing/zero/stale (>7d) GPS
+        if (emergency.cityId) {
+          candidates = await User.find({
+            _id: { $nin: excludedDonorIds },
+            isDeleted: { $ne: true },
+            isAvailable: true,
+            accountStatus: 'ACTIVE',
+            bloodGroup: { $in: compatibleGroups },
+            cityId: emergency.cityId,
+            $and: [
+              {
+                $or: [
+                  { lastDonationDate: null },
+                  { lastDonationDate: { $lte: cooldownCutoff } }
+                ]
+              },
+              {
+                $or: [
+                  { location: { $exists: false } },
+                  { 'location.coordinates': { $size: 0 } },
+                  { 'location.coordinates': [0, 0] },
+                  { locationUpdatedAt: null },
+                  { locationUpdatedAt: { $lte: staleLocationCutoff } }
+                ]
+              }
+            ]
+          })
+            .sort({ lastActiveAt: -1, updatedAt: -1 })
+            .limit(remainingBatchBudget);
+
+          if (candidates.length > 0) {
+            usedCityFallback = true;
+            console.log(`[MATCHING] GPS-safe cityId fallback found ${candidates.length} donor(s) with missing/stale GPS for Emergency ${emergencyId}.`);
+          }
+        }
+      }
+
+      if (!candidates || candidates.length === 0) {
         await EmergencyRequest.findByIdAndUpdate(emergencyId, {
-          status: existingResponses.length > 0 ? 'DONORS_NOTIFIED' : 'NO_DONOR_FOUND'
+          status: totalNotifiedCount > 0 ? 'DONORS_NOTIFIED' : 'NO_DONOR_FOUND'
         });
         return { count: 0, matched: [], radiusMeters };
       }
     }
 
-    console.log(`[MATCHING] Found ${candidates.length} candidate donors for Emergency ${emergencyId} at ${radiusMeters / 1000} km radius.`);
+    console.log(`[MATCHING] Found ${candidates.length} candidate donors for Emergency ${emergencyId} (${usedCityFallback ? 'cityId fallback' : `${radiusMeters / 1000} km radius`}).`);
 
     // Record response objects atomically & dispatch FCM notifications
     const notifiedDonors = [];
+    const dispatchPromises = [];
     for (const donor of candidates) {
       try {
         await EmergencyResponse.updateOne(
@@ -204,14 +294,23 @@ async function findMatchingDonors(emergencyId, stageIndex = 0) {
         });
 
         // Send FCM notification
-        notificationService.sendEmergencyNotification(donor._id, emergency);
+        dispatchPromises.push(notificationService.sendEmergencyNotification(donor._id, emergency));
       } catch (dupErr) {
         // Ignore duplicate index errors
       }
     }
 
+    if (dispatchPromises.length > 0) {
+      Promise.allSettled(dispatchPromises).then((results) => {
+        const failed = results.filter((r) => r.status === 'rejected');
+        if (failed.length > 0) {
+          console.warn(`[MATCHING] ${failed.length} notification dispatch(es) failed for Emergency ${emergencyId}`);
+        }
+      });
+    }
+
     // Update emergency status if still in searching state
-    if (emergency.status === 'SEARCHING' || emergency.status === 'REQUESTED') {
+    if (emergency.status === 'SEARCHING' || emergency.status === 'REQUESTED' || emergency.status === 'NO_DONOR_FOUND') {
       await EmergencyRequest.findByIdAndUpdate(emergencyId, {
         status: 'DONORS_NOTIFIED',
         searchRadiusMeters: radiusMeters
@@ -221,7 +320,8 @@ async function findMatchingDonors(emergencyId, stageIndex = 0) {
     return {
       count: notifiedDonors.length,
       matched: notifiedDonors,
-      radiusMeters
+      radiusMeters,
+      usedCityFallback
     };
   } catch (err) {
     console.error('❌ Error in findMatchingDonors:', err.message);
@@ -232,5 +332,6 @@ async function findMatchingDonors(emergencyId, stageIndex = 0) {
 module.exports = {
   findMatchingDonors,
   getCompatibleDonorBloodGroups,
-  RADIUS_STAGES_METERS
+  RADIUS_STAGES_METERS,
+  MAX_TOTAL_NOTIFIED
 };

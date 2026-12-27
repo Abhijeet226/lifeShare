@@ -227,6 +227,32 @@ router.put('/location', authenticateToken, async (req, res) => {
   }
 });
 
+// DELETE /api/users/location - Clear stored GPS coordinates when user disables live GPS sharing
+router.delete('/location', authenticateToken, async (req, res) => {
+  try {
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      {
+        $unset: { location: 1 },
+        locationUpdatedAt: null,
+        lastActiveAt: new Date()
+      },
+      { new: true }
+    );
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    res.json({
+      success: true,
+      message: 'Location cleared successfully'
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // PUT /api/users/availability - Toggle donor availability
 router.put('/availability', authenticateToken, async (req, res) => {
   try {

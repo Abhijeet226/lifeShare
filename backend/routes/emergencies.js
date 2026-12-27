@@ -864,6 +864,13 @@ const handleEmergencyJourneyAction = async (req, res) => {
     if (action === 'DECLINED' && !record.respondedAt) record.respondedAt = new Date();
     await record.save();
 
+    // Auto-expand matching if a donor declines and active candidate pool drops below target
+    if (action === 'DECLINED') {
+      findMatchingDonors(emergency._id, 0, { onlyIfUnderTarget: true }).catch((e) =>
+        console.warn('[MATCHING] Decline expansion failed:', e.message)
+      );
+    }
+
     res.json({
       success: true,
       message: `Status updated to ${action}.`,
