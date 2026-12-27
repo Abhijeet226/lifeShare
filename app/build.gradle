@@ -3,6 +3,7 @@ plugins {
     id 'org.jetbrains.kotlin.android'
     id 'org.jetbrains.kotlin.plugin.compose'
     id 'com.google.gms.google-services'
+    id 'com.google.firebase.appdistribution'
 }
 
 android {
@@ -21,6 +22,39 @@ android {
     }
 
     buildTypes {
+        debug {
+            def localProps = new Properties()
+            def localPropsFile = rootProject.file('local.properties')
+            if (localPropsFile.exists()) {
+                localPropsFile.withInputStream { localProps.load(it) }
+            }
+            def credsPath = System.getenv('GOOGLE_APPLICATION_CREDENTIALS') ?: localProps.getProperty('firebase.serviceCredentialsFile')
+            def distGroups = project.findProperty('appDistGroups') ?: localProps.getProperty('firebase.groups')
+            def distTesters = project.findProperty('appDistTesters') ?: localProps.getProperty('firebase.testers')
+            def distNotes = project.findProperty('appDistNotes')
+            if (!distNotes) {
+                try {
+                    def proc = ['git', 'log', '-1', '--pretty=%h %s'].execute(null, rootDir)
+                    proc.waitFor()
+                    distNotes = proc.exitValue() == 0 ? proc.text.trim() : 'LifeShare debug build'
+                } catch (Exception ignored) {
+                    distNotes = 'LifeShare debug build'
+                }
+            }
+            firebaseAppDistribution {
+                artifactType = 'APK'
+                releaseNotes = distNotes
+                if (credsPath) {
+                    serviceCredentialsFile = credsPath
+                }
+                if (distGroups) {
+                    groups = distGroups
+                }
+                if (distTesters) {
+                    testers = distTesters
+                }
+            }
+        }
         release {
             minifyEnabled true
             shrinkResources true

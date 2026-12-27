@@ -3,8 +3,8 @@ const path = require('path');
 const DeviceToken = require('../models/DeviceToken');
 const Notification = require('../models/Notification');
 
-// Initialize Firebase Admin SDK for Live FCM Push Notifications
-let admin = null;
+// Initialize Firebase Admin SDK for Live FCM Push Notifications (firebase-admin v14 modular API)
+let messaging = null;
 try {
   let serviceAccount = null;
 
@@ -18,11 +18,12 @@ try {
   }
 
   if (serviceAccount) {
-    const adminSDK = require('firebase-admin');
-    adminSDK.initializeApp({
-      credential: adminSDK.credential.cert(serviceAccount)
-    });
-    admin = adminSDK;
+    const { initializeApp, getApps, cert } = require('firebase-admin/app');
+    const { getMessaging } = require('firebase-admin/messaging');
+    const app = getApps().length > 0
+      ? getApps()[0]
+      : initializeApp({ credential: cert(serviceAccount) });
+    messaging = getMessaging(app);
     console.log('✅ Firebase Cloud Messaging (FCM Admin SDK) initialized successfully.');
   } else {
     console.log('ℹ️ Firebase Admin SDK not configured (running in simulated push mode).');
@@ -50,6 +51,22 @@ function getChannelForType(type) {
       return 'CERTIFICATES';
     default:
       return 'UPDATES';
+  }
+}
+
+/**
+ * Map logical channel to Android NotificationChannel ID in MyFirebaseService.kt
+ */
+function getAndroidChannelId(channel) {
+  switch (channel) {
+    case 'EMERGENCY':
+      return 'lifeshare_emergency_sos';
+    case 'CHAT':
+      return 'lifeshare_chat';
+    case 'CERTIFICATES':
+      return 'lifeshare_certificates';
+    default:
+      return 'lifeshare_general';
   }
 }
 
@@ -106,6 +123,7 @@ async function sendToUser(userId, { title, body, data = {}, notificationType = '
       return { success: true, persisted: true, pushDispatched: false };
     }
 
+    const androidChannelId = getAndroidChannelId(channel);
     const payload = {
       notification: {
         title,
@@ -116,13 +134,20 @@ async function sendToUser(userId, { title, body, data = {}, notificationType = '
         notificationType,
         channel,
         timestamp: String(Date.now())
+      },
+      android: {
+        priority: channel === 'EMERGENCY' || channel === 'CHAT' ? 'high' : 'normal',
+        notification: {
+          channelId: androidChannelId,
+          sound: 'default'
+        }
       }
     };
 
-    if (admin) {
+    if (messaging) {
       const registrationTokens = Array.from(new Set(tokens.map((t) => t.token))).filter(Boolean);
       if (registrationTokens.length > 0) {
-        const response = await admin.messaging().sendEachForMulticast({
+        const response = await messaging.sendEachForMulticast({
           tokens: registrationTokens,
           ...payload
         });
