@@ -22,6 +22,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -213,6 +215,21 @@ fun CreateEmergencyScreen(
             ) {
                 Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    errorMessage?.let { msg ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.errorContainer
+                        ) {
+                            Text(
+                                text = msg,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
                     Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Button(
                             onClick = { submitSos() },
@@ -232,7 +249,8 @@ fun CreateEmergencyScreen(
                             } else {
                                 Icon(Icons.Default.AddAlert, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Broadcast Emergency SOS", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                val unitLabel = if (unitsRequired == 1) "Unit" else "Units"
+                                Text("Broadcast $bloodGroup SOS ($unitsRequired $unitLabel)", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             }
                         }
                     }
@@ -290,21 +308,6 @@ fun CreateEmergencyScreen(
                 }
             }
 
-            errorMessage?.let {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.errorContainer
-                ) {
-                    Text(
-                        text = it,
-                        modifier = Modifier.padding(12.dp),
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-
             // Section 1: Patient Information
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -319,6 +322,10 @@ fun CreateEmergencyScreen(
                         onValueChange = { patientName = it },
                         label = { Text("Patient Full Name") },
                         leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) },
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Words,
+                            imeAction = ImeAction.Next
+                        ),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
                         singleLine = true,
@@ -376,6 +383,10 @@ fun CreateEmergencyScreen(
                             onValueChange = { customHospitalName = it },
                             label = { Text("Hospital Name (Odisha)") },
                             leadingIcon = { Icon(Icons.Outlined.LocalHospital, contentDescription = null) },
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Words,
+                                imeAction = ImeAction.Next
+                            ),
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
                             singleLine = true,

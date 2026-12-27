@@ -79,9 +79,17 @@ const handleCreateEmergency = async (req, res) => {
     const requesterId = req.user ? req.user.id : null;
     const requesterEmail = req.user ? req.user.email : (postedBy || '');
 
+    // Collapse repeated spaces and apply gentle Title Case if user typed all-lower or all-upper
+    const collapsedPatientName = patientName.trim().replace(/\s+/g, ' ');
+    const isUniformCase = collapsedPatientName === collapsedPatientName.toLowerCase() ||
+      collapsedPatientName === collapsedPatientName.toUpperCase();
+    const formattedPatientName = isUniformCase
+      ? collapsedPatientName.toLowerCase().replace(/\b[a-z]/g, (ch) => ch.toUpperCase())
+      : collapsedPatientName;
+
     const requestData = {
       requester: requesterId,
-      patientName: patientName.trim(),
+      patientName: formattedPatientName,
       city: city || 'Bhubaneswar',
       bloodGroup: bloodGroup.trim(),
       unitsRequired: units,
