@@ -48,12 +48,12 @@ val LightSurfaceContainerHigh = Color(0xFFEBEFF2)
 val LightSurfaceContainerHighest = Color(0xFFE4E8EC)
 
 // ====================================================
-// STATIC DARK / AMOLED FALLBACK (Neutral Charcoal + Crimson brand)
+// STATIC DARK / AMOLED FALLBACK (Neutral Charcoal + Unified Crimson brand)
 // ====================================================
-val DarkPrimary = Color(0xFFFFB4AB)
-val DarkOnPrimary = Color(0xFF690006)
-val DarkPrimaryContainer = Color(0xFF93000C)
-val DarkOnPrimaryContainer = Color(0xFFFFDAD6)
+val DarkPrimary = Color(0xFFEF5350)
+val DarkOnPrimary = Color(0xFF1C0505)
+val DarkPrimaryContainer = Color(0xFF4B1618)
+val DarkOnPrimaryContainer = Color(0xFFFFD6D4)
 val DarkSecondary = Color(0xFFC4C7C5)
 val DarkOnSecondary = Color(0xFF2C2C2E)
 val DarkSecondaryContainer = Color(0xFF2C2C2E)

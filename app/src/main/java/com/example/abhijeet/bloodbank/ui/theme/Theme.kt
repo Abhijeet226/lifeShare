@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -62,10 +63,10 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val AmoledColorScheme = darkColorScheme(
-    primary = BrandCrimsonLight,
-    onPrimary = LightOnPrimary,
-    primaryContainer = BrandCrimsonDark,
-    onPrimaryContainer = BrandCrimsonContainer,
+    primary = DarkPrimary,
+    onPrimary = DarkOnPrimary,
+    primaryContainer = DarkPrimaryContainer,
+    onPrimaryContainer = DarkOnPrimaryContainer,
     secondary = DarkSecondary,
     onSecondary = DarkOnSecondary,
     secondaryContainer = DarkSecondaryContainer,
@@ -131,21 +132,15 @@ private val LocalIsAmoledTheme = compositionLocalOf { false }
 @Composable
 fun heroBlushContainerColor(): Color {
     val isDark = LocalIsDarkTheme.current
-    val isAmoled = LocalIsAmoledTheme.current
-    return when {
-        isAmoled && isDark -> HeroBlushAmoled
-        isDark -> HeroBlushDark
-        else -> HeroBlushLight
-    }
+    val tintAlpha = if (isDark) 0.10f else 0.06f
+    return MaterialTheme.colorScheme.primary
+        .copy(alpha = tintAlpha)
+        .compositeOver(MaterialTheme.colorScheme.surfaceContainerLow)
 }
 
 @Composable
 fun heroBlushBorderColor(): Color {
     val isDark = LocalIsDarkTheme.current
-    val isAmoled = LocalIsAmoledTheme.current
-    return when {
-        isAmoled && isDark -> HeroBlushBorderAmoled
-        isDark -> HeroBlushBorderDark
-        else -> HeroBlushBorderLight
-    }
+    val borderAlpha = if (isDark) 0.24f else 0.18f
+    return MaterialTheme.colorScheme.primary.copy(alpha = borderAlpha)
 }
