@@ -166,6 +166,7 @@ fun CoordinatorVerificationScreen(
     }
 
     Scaffold(
+        contentWindowInsets = if (showBackButton) ScaffoldDefaults.contentWindowInsets else WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
         snackbarHost = {
             SnackbarHost(snackbarHostState) { data ->
                 Snackbar(

@@ -211,6 +211,7 @@ fun AdminDashboardScreen(
     }
 
     Scaffold(
+        contentWindowInsets = if (showBackButton) ScaffoldDefaults.contentWindowInsets else WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
         snackbarHost = {
             SnackbarHost(snackbarHostState) { data ->
                 Snackbar(
@@ -390,7 +391,7 @@ fun AdminDashboardScreen(
                     FloatingActionButton(
                         onClick = { showAddHospitalDialog = true },
                         containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = Color.White
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     ) {
                         Icon(Icons.Default.Add, contentDescription = "Add Hospital")
                     }

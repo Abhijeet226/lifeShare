@@ -610,7 +610,7 @@ fun LiveDonorTrackingScreen(
                                 contentPadding = PaddingValues(horizontal = 10.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (isGpsBroadcasting) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = if (isGpsBroadcasting) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
+                                    contentColor = if (isGpsBroadcasting) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             ) {
                                 Icon(

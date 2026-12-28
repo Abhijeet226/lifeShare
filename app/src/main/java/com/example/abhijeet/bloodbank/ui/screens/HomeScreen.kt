@@ -189,7 +189,7 @@ fun HomeScreen(
                                 badge = {
                                     Badge(
                                         containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = Color.White
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
                                     ) {
                                         Text(
                                             text = if (unreadNotificationCount > 99) "99+" else "$unreadNotificationCount",
@@ -618,7 +618,7 @@ fun HomeScreen(
                                         shape = RoundedCornerShape(12.dp),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = if (camp.isUserRsvped) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.primary,
-                                            contentColor = if (camp.isUserRsvped) MaterialTheme.colorScheme.onSurface else Color.White
+                                            contentColor = if (camp.isUserRsvped) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary
                                         ),
                                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                                         modifier = Modifier.weight(1f).height(38.dp)
