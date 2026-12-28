@@ -153,6 +153,7 @@ async function sendToUser(userId, { title, body, data = {}, notificationType = '
         });
 
         if (response.failureCount > 0) {
+          const staleTokens = [];
           response.responses.forEach((resp, idx) => {
             if (!resp.success) {
               const errCode = resp.error ? resp.error.code : '';
@@ -160,10 +161,15 @@ async function sendToUser(userId, { title, body, data = {}, notificationType = '
                 errCode === 'messaging/invalid-registration-token' ||
                 errCode === 'messaging/registration-token-not-registered'
               ) {
-                DeviceToken.deleteOne({ token: registrationTokens[idx] }).exec();
+                staleTokens.push(registrationTokens[idx]);
               }
             }
           });
+          if (staleTokens.length > 0) {
+            await DeviceToken.deleteMany({ token: { $in: staleTokens } }).catch((delErr) => {
+              console.warn('⚠️ Failed to prune stale FCM tokens:', delErr.message);
+            });
+          }
         }
         return { success: true, persisted: true, pushDispatched: true, response };
       }

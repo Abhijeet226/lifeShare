@@ -564,7 +564,6 @@ fun UpdatePasswordScreen(
                             is NetworkResult.Success -> {
                                 isSubmitting = false
                                 successMessage = "Password updated successfully!"
-                                Toast.makeText(context, "Password updated successfully!", Toast.LENGTH_SHORT).show()
                                 oldPassword = ""
                                 newPassword = ""
                                 confirmPassword = ""
