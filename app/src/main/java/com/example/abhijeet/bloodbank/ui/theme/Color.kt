@@ -3,24 +3,24 @@ package com.example.abhijeet.bloodbank.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // ====================================================
-// STATIC BRAND ANCHORS: LIFE-SAVING CRIMSON RED
+// BRAND ANCHOR: LIFE-SAVING CRIMSON (see LightPrimary / DarkPrimary below)
 // ====================================================
-val BrandCrimson = Color(0xFFC62828)
-val BrandCrimsonLight = Color(0xFFE53935)
-val BrandCrimsonDark = Color(0xFF8E0000)
-val BrandCrimsonContainer = Color(0xFFFFDAD6)
 val BrandOnCrimsonContainer = Color(0xFF410002)
 
 // ====================================================
-// SEMANTIC STATUS COLORS
+// SEMANTIC STATUS COLORS (Light + Dark/AMOLED adaptive tokens)
 // ====================================================
 val StatusAvailable = Color(0xFF2E7D32)
+val StatusAvailableDark = Color(0xFF66BB6A)
 val StatusAvailableContainer = Color(0xFFD4EDDA)
 val StatusBusy = Color(0xFFE65100)
+val StatusBusyDark = Color(0xFFFFA726)
 val StatusBusyContainer = Color(0xFFFFE0B2)
 val StatusCooldown = Color(0xFF616161)
+val StatusCooldownDark = Color(0xFF9E9E9E)
 val StatusCooldownContainer = Color(0xFFE0E0E0)
 val StatusUrgent = Color(0xFFD32F2F)
+val StatusUrgentDark = Color(0xFFEF5350)
 
 // ====================================================
 // STATIC LIGHT FALLBACK (Neutral Pixel/Gmail surfaces + Crimson brand)
@@ -79,14 +79,6 @@ val AmoledCard = Color(0xFF121212)
 val AmoledSurfaceContainer = Color(0xFF18181A)
 val AmoledSurfaceContainerHigh = Color(0xFF202022)
 val AmoledOutlineVariant = Color(0xFF242426)
-
-// Soft Blush-Pink Hero Spotlight Tokens (80% neutral white + 20% blush-pink identity)
-val HeroBlushLight = Color(0xFFFFF1F0)
-val HeroBlushBorderLight = Color(0xFFFFD7D3)
-val HeroBlushDark = Color(0xFF2A1516)
-val HeroBlushBorderDark = Color(0xFF4A2527)
-val HeroBlushAmoled = Color(0xFF1C0D0E)
-val HeroBlushBorderAmoled = Color(0xFF3A1B1D)
 
 // Medal / Donor Tier / Certificate Accent Tokens
 val TierGold = Color(0xFFD4AF37)

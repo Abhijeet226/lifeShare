@@ -95,6 +95,19 @@ fun LifeShareTheme(
 ) {
     val context = LocalContext.current
     val colorScheme = when {
+        amoledMode && darkTheme && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            dynamicDarkColorScheme(context).copy(
+                background = AmoledBackground,
+                surface = AmoledSurface,
+                surfaceVariant = AmoledCard,
+                outlineVariant = AmoledOutlineVariant,
+                surfaceContainerLowest = AmoledBackground,
+                surfaceContainerLow = AmoledCard,
+                surfaceContainer = AmoledSurfaceContainer,
+                surfaceContainerHigh = AmoledSurfaceContainerHigh,
+                surfaceContainerHighest = DarkSurfaceContainerHighest
+            )
+        }
         amoledMode && darkTheme -> AmoledColorScheme
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
@@ -144,3 +157,19 @@ fun heroBlushBorderColor(): Color {
     val borderAlpha = if (isDark) 0.24f else 0.18f
     return MaterialTheme.colorScheme.primary.copy(alpha = borderAlpha)
 }
+
+@Composable
+fun statusAvailableColor(): Color =
+    if (LocalIsDarkTheme.current) StatusAvailableDark else StatusAvailable
+
+@Composable
+fun statusBusyColor(): Color =
+    if (LocalIsDarkTheme.current) StatusBusyDark else StatusBusy
+
+@Composable
+fun statusCooldownColor(): Color =
+    if (LocalIsDarkTheme.current) StatusCooldownDark else StatusCooldown
+
+@Composable
+fun statusUrgentColor(): Color =
+    if (LocalIsDarkTheme.current) StatusUrgentDark else StatusUrgent
