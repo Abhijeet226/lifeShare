@@ -404,7 +404,7 @@ fun EmergencyChatScreen(
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                                 Text(
-                                    text = "~${eta}m away • ${String.format("%.1f km", dist)} (Tap for Live Map)",
+                                    text = "~${eta}m away • ${String.format(java.util.Locale.US, "%.1f km", dist)} (Tap for Live Map)",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                                 )

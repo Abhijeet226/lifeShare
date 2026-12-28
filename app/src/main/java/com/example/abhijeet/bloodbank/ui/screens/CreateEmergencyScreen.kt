@@ -440,7 +440,7 @@ fun CreateEmergencyScreen(
                         Text(
                             text = when {
                                 usingHospitalGps -> "Using Selected Hospital Location"
-                                hasGpsLocation -> "GPS Coordinates Locked: ${String.format("%.4f, %.4f", deviceLat, deviceLng)}"
+                                hasGpsLocation -> "GPS Coordinates Locked: ${String.format(java.util.Locale.US, "%.4f, %.4f", deviceLat, deviceLng)}"
                                 !dataManager.isLocationSharingEnabled -> "GPS Sharing Off — Using City Default"
                                 else -> "Using City Default Coordinates"
                             },

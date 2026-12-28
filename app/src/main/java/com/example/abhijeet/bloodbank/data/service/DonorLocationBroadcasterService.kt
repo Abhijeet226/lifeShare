@@ -280,7 +280,7 @@ class DonorLocationBroadcasterService : Service() {
         )
 
         val text = if (distKm > 0.0) {
-            "ETA ~$etaMins mins • ${String.format("%.1f km", distKm)} to $hospitalName"
+            "ETA ~$etaMins mins • ${String.format(java.util.Locale.US, "%.1f km", distKm)} to $hospitalName"
         } else {
             "En route to $hospitalName"
         }

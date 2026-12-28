@@ -396,7 +396,7 @@ fun SearchScreen() {
                                     val metaParts = buildList {
                                         add(donor.location)
                                         if (donor.distanceKm > 0) {
-                                            add("${String.format("%.1f", donor.distanceKm)} km")
+                                            add("${String.format(java.util.Locale.US, "%.1f", donor.distanceKm)} km")
                                         }
                                         if (donor.totalDonations > 0) {
                                             add("${donor.totalDonations} ${if (donor.totalDonations == 1) "donation" else "donations"}")

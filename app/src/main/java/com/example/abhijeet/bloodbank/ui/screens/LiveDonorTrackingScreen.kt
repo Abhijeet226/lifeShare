@@ -153,7 +153,7 @@ fun LiveDonorTrackingScreen(
                             val donorMarker = Marker(map).apply {
                                 position = donorPoint
                                 title = "🚗 ${donor.name} (${donor.bloodGroup}) • En Route"
-                                snippet = "ETA ~${donor.etaMinutes}m (${String.format("%.1f", donor.distanceKm)} km away)"
+                                snippet = "ETA ~${donor.etaMinutes}m (${String.format(java.util.Locale.US, "%.1f", donor.distanceKm)} km away)"
                                 icon = createDonorMarkerBitmap(context, donor.bloodGroup)
                                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                             }
@@ -479,7 +479,7 @@ fun LiveDonorTrackingScreen(
                                         }
                                         Spacer(modifier = Modifier.height(3.dp))
                                         Text(
-                                            text = "ETA ~${donor.etaMinutes}m • ${String.format("%.1f km", donor.distanceKm)}",
+                                            text = "ETA ~${donor.etaMinutes}m • ${String.format(java.util.Locale.US, "%.1f km", donor.distanceKm)}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.primary,
                                             fontWeight = FontWeight.SemiBold
@@ -556,7 +556,7 @@ fun LiveDonorTrackingScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 val closestDonor = track.donors.minByOrNull { it.distanceKm }
                                 val subtext = if (closestDonor != null) {
-                                    "Closest ETA ~${closestDonor.etaMinutes}m • ${String.format("%.1f", closestDonor.distanceKm)} km"
+                                    "Closest ETA ~${closestDonor.etaMinutes}m • ${String.format(java.util.Locale.US, "%.1f", closestDonor.distanceKm)} km"
                                 } else {
                                     "Awaiting donor transit updates..."
                                 }

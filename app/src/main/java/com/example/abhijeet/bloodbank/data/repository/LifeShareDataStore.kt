@@ -39,6 +39,7 @@ class LifeShareDataStore(private val context: Context) {
         private val KEY_OFFLINE_CITIES = stringPreferencesKey("offline_cities_json")
         private val KEY_OFFLINE_PLATFORM_STATS = stringPreferencesKey("offline_platform_stats_json")
 
+        @android.annotation.SuppressLint("StaticFieldLeak")
         @Volatile
         private var INSTANCE: LifeShareDataStore? = null
 

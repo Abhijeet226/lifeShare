@@ -1,44 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Life Share</string>
-
-    <!-- Strings related to login -->
-    <string-array name="group">
-        <item>A+</item>
-        <item>B+</item>
-        <item>AB+</item>
-        <item>O+</item>
-        <item>A-</item>
-        <item>B-</item>
-        <item>AB-</item>
-        <item>O-</item>
-    </string-array>
-
-    <string-array name="gender_options">
-        <item>Male</item>
-        <item>Female</item>
-        <item>Other</item>
-    </string-array>
-
-    <string-array name="odisha_cities">
-        <item>Bhubaneswar</item>
-        <item>Cuttack</item>
-        <item>Rourkela</item>
-        <item>Berhampur</item>
-        <item>Sambalpur</item>
-        <item>Puri</item>
-        <item>Balasore</item>
-        <item>Bhadrak</item>
-        <item>Baripada</item>
-        <item>Jharsuguda</item>
-        <item>Jeypore</item>
-        <item>Angul</item>
-        <item>Dhenkanal</item>
-        <item>Bargarh</item>
-        <item>Rayagada</item>
-        <item>Kendujhar</item>
-        <item>Bolangir</item>
-        <item>Kendrapara</item>
-        <item>Jagatsinghpur</item>
-        <item>Jajpur</item>
-    </string-array>
 </resources>
