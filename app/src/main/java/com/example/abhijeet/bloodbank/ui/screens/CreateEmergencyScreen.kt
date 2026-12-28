@@ -291,12 +291,11 @@ fun CreateEmergencyScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Hero Alert Notice
+            // Hero Alert Notice (borderless tonal card)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = heroBlushContainerColor(),
-                border = BorderStroke(0.5.dp, heroBlushBorderColor())
+                shape = RoundedCornerShape(18.dp),
+                color = heroBlushContainerColor()
             ) {
                 Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Emergency, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))

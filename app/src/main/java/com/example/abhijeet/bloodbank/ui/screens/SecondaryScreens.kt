@@ -1811,17 +1811,19 @@ fun AboutScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = Color.Transparent,
+                    shape = CircleShape,
+                    color = com.example.abhijeet.bloodbank.ui.theme.heroBlushContainerColor(),
                     shadowElevation = 0.dp,
-                    modifier = Modifier.size(80.dp)
+                    modifier = Modifier.size(76.dp)
                 ) {
-                    Image(
-                        painter = painterResource(id = com.example.abhijeet.bloodbank.R.drawable.app_logo),
-                        contentDescription = "LifeShare Logo",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(id = com.example.abhijeet.bloodbank.R.drawable.ic_blood_drop),
+                            contentDescription = "LifeShare Logo",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(38.dp)
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(

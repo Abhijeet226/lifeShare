@@ -3,6 +3,7 @@ package com.example.abhijeet.bloodbank.ui.theme
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -12,7 +13,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+
+// Unified 3-token M3 shape scale: 16dp controls/inputs, 18dp cards/sheets
+val LifeShareShapes = Shapes(
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(24.dp)
+)
 
 private val LightColorScheme = lightColorScheme(
     primary = LightPrimary,
@@ -134,6 +144,7 @@ fun LifeShareTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
+            shapes = LifeShareShapes,
             content = content
         )
     }

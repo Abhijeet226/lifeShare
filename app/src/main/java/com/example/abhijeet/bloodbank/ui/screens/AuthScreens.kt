@@ -169,23 +169,22 @@ fun SplashScreen(
             modifier = Modifier.align(Alignment.Center),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Card(
+            Surface(
                 modifier = Modifier
-                    .size(100.dp)
+                    .size(96.dp)
                     .scale(scale),
-                shape = RoundedCornerShape(26.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                shape = CircleShape,
+                color = heroBlushContainerColor(),
+                shadowElevation = 0.dp
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.app_logo),
-                    contentDescription = "LifeShare App Icon",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(26.dp))
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_blood_drop),
+                        contentDescription = "LifeShare App Icon",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(48.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -284,20 +283,19 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             Surface(
-                modifier = Modifier.size(76.dp),
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shadowElevation = 0.dp,
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                modifier = Modifier.size(72.dp),
+                shape = CircleShape,
+                color = heroBlushContainerColor(),
+                shadowElevation = 0.dp
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.app_logo),
-                    contentDescription = "LifeShare Logo",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(22.dp))
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_blood_drop),
+                        contentDescription = "LifeShare Logo",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -444,15 +442,14 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // High-contrast Pixel Blush Urgent Request Shortcut
+            // Borderless tonal Urgent Request shortcut
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .clickable { onNavigateToSignUp() },
                 shape = RoundedCornerShape(16.dp),
-                color = heroBlushContainerColor(),
-                border = BorderStroke(0.5.dp, heroBlushBorderColor())
+                color = heroBlushContainerColor()
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
