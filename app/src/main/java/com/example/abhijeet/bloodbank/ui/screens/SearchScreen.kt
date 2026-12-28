@@ -98,6 +98,7 @@ fun SearchScreen() {
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.background,
