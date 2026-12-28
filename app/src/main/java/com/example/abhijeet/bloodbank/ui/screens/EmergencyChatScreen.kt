@@ -453,14 +453,14 @@ fun EmergencyChatScreen(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = StatusAvailable.copy(alpha = 0.14f),
+                                color = statusAvailableColor().copy(alpha = 0.14f),
                                 modifier = Modifier.size(56.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         Icons.Default.VerifiedUser,
                                         contentDescription = null,
-                                        tint = StatusAvailable,
+                                        tint = statusAvailableColor(),
                                         modifier = Modifier.size(30.dp)
                                     )
                                 }
@@ -578,8 +578,8 @@ fun EmergencyChatScreen(
             ) {
                 items(MilestoneAction.ALL, key = { it.id }) { action ->
                     val (bgColor, textColor, borderColor) = when (action.id) {
-                        "on_way" -> Triple(StatusAvailable.copy(alpha = 0.14f), StatusAvailable, StatusAvailable.copy(alpha = 0.35f))
-                        "in_traffic" -> Triple(StatusBusy.copy(alpha = 0.14f), StatusBusy, StatusBusy.copy(alpha = 0.35f))
+                        "on_way" -> Triple(statusAvailableColor().copy(alpha = 0.14f), statusAvailableColor(), statusAvailableColor().copy(alpha = 0.35f))
+                        "in_traffic" -> Triple(statusBusyColor().copy(alpha = 0.14f), statusBusyColor(), statusBusyColor().copy(alpha = 0.35f))
                         "reached_gate" -> Triple(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         "at_desk" -> Triple(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
                         "which_ward" -> Triple(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f), MaterialTheme.colorScheme.onTertiaryContainer, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f))
@@ -792,14 +792,14 @@ fun ChatBubble(
                     if (sRole.isNotBlank()) {
                         val roleBg = when (sRole.uppercase()) {
                             "REQUESTER" -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                            "DONOR" -> StatusAvailable.copy(alpha = 0.14f)
+                            "DONOR" -> statusAvailableColor().copy(alpha = 0.14f)
                             "COORDINATOR" -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                             "ADMIN" -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
                             else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                         }
                         val roleText = when (sRole.uppercase()) {
                             "REQUESTER" -> MaterialTheme.colorScheme.primary
-                            "DONOR" -> StatusAvailable
+                            "DONOR" -> statusAvailableColor()
                             "COORDINATOR" -> MaterialTheme.colorScheme.primary
                             "ADMIN" -> MaterialTheme.colorScheme.tertiary
                             else -> MaterialTheme.colorScheme.primary

@@ -284,7 +284,7 @@ fun EmergencyDetailScreen(
                                 onClick = { showFulfillDialog = true },
                                 modifier = Modifier.weight(1f).height(48.dp),
                                 shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = StatusAvailable),
+                                colors = ButtonDefaults.buttonColors(containerColor = statusAvailableColor()),
                                 enabled = !isActionLoading
                             ) {
                                 Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
@@ -373,7 +373,7 @@ fun EmergencyDetailScreen(
                                                 onClick = { submitJourney("ARRIVED") },
                                                 modifier = Modifier.weight(1f).height(48.dp),
                                                 shape = RoundedCornerShape(14.dp),
-                                                colors = ButtonDefaults.buttonColors(containerColor = StatusAvailable),
+                                                colors = ButtonDefaults.buttonColors(containerColor = statusAvailableColor()),
                                                 enabled = !isActionLoading
                                             ) {
                                                 Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
@@ -644,19 +644,19 @@ fun EmergencyDetailScreen(
                                 Text(
                                     text = "Blood Units: $fldUnits / $reqUnits Fulfilled",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = if (fldUnits >= reqUnits) StatusAvailable else MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (fldUnits >= reqUnits) statusAvailableColor() else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
                                     text = "${(progress * 100).toInt()}%",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = if (fldUnits >= reqUnits) StatusAvailable else MaterialTheme.colorScheme.primary
+                                    color = if (fldUnits >= reqUnits) statusAvailableColor() else MaterialTheme.colorScheme.primary
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             LinearProgressIndicator(
                                 progress = { progress },
                                 modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                                color = if (fldUnits >= reqUnits) StatusAvailable else MaterialTheme.colorScheme.primary,
+                                color = if (fldUnits >= reqUnits) statusAvailableColor() else MaterialTheme.colorScheme.primary,
                                 trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             )
 
@@ -848,7 +848,7 @@ fun EmergencyDetailScreen(
                                     Icon(
                                         if (isWithinGeofence) Icons.Default.VerifiedUser else Icons.Default.Lock,
                                         contentDescription = null,
-                                        tint = if (isWithinGeofence) StatusAvailable else MaterialTheme.colorScheme.primary,
+                                        tint = if (isWithinGeofence) statusAvailableColor() else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -978,7 +978,7 @@ fun EmergencyDetailScreen(
                             JourneyState.DONATED, JourneyState.COMPLETED -> "Doctor verified & certificate issued. Thank you for saving a life."
                             else -> "Follow the steps below to coordinate smoothly."
                         }
-                        val barActiveColor = if (isCertified) StatusAvailable else MaterialTheme.colorScheme.primary
+                        val barActiveColor = if (isCertified) statusAvailableColor() else MaterialTheme.colorScheme.primary
 
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
@@ -1010,13 +1010,13 @@ fun EmergencyDetailScreen(
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = if (isCertified) StatusAvailable.copy(alpha = 0.14f) else MaterialTheme.colorScheme.primaryContainer
+                                        color = if (isCertified) statusAvailableColor().copy(alpha = 0.14f) else MaterialTheme.colorScheme.primaryContainer
                                     ) {
                                         Text(
                                             text = "Step $currentStep of 5",
                                             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isCertified) StatusAvailable else MaterialTheme.colorScheme.primary,
+                                            color = if (isCertified) statusAvailableColor() else MaterialTheme.colorScheme.primary,
                                             maxLines = 1,
                                             softWrap = false,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -1259,9 +1259,9 @@ fun EmergencyDetailScreen(
                                                 Column {
                                                     Text(d.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
                                                     val statusColor = when (d.journeyStatus.uppercase()) {
-                                                        "ARRIVED" -> StatusAvailable
+                                                        "ARRIVED" -> statusAvailableColor()
                                                         "TRAVELLING" -> MaterialTheme.colorScheme.primary
-                                                        "COMPLETED", "DONATED" -> StatusAvailable
+                                                        "COMPLETED", "DONATED" -> statusAvailableColor()
                                                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                                                     }
                                                     Text(
@@ -1282,7 +1282,7 @@ fun EmergencyDetailScreen(
                                                     },
                                                     modifier = Modifier.size(38.dp)
                                                 ) {
-                                                    Icon(Icons.Outlined.Call, contentDescription = "Call Donor", tint = StatusAvailable, modifier = Modifier.size(18.dp))
+                                                    Icon(Icons.Outlined.Call, contentDescription = "Call Donor", tint = statusAvailableColor(), modifier = Modifier.size(18.dp))
                                                 }
                                             }
                                         }
@@ -1309,7 +1309,7 @@ fun EmergencyDetailScreen(
                             showFulfillDialog = false
                             doFulfillEmergency()
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = StatusAvailable)
+                        colors = ButtonDefaults.buttonColors(containerColor = statusAvailableColor())
                     ) {
                         Text("Confirm Fulfilled", color = Color.White)
                     }
@@ -1359,7 +1359,7 @@ fun JourneyStepRow(
             modifier = Modifier.size(28.dp),
             shape = CircleShape,
             color = when {
-                isCompleted -> StatusAvailable
+                isCompleted -> statusAvailableColor()
                 isActive -> MaterialTheme.colorScheme.primary
                 else -> MaterialTheme.colorScheme.outlineVariant
             }

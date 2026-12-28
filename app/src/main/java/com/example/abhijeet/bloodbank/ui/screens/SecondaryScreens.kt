@@ -528,7 +528,7 @@ fun NotificationCenterScreen(
                                                     MaterialTheme.colorScheme.primary
                                                 } else when (notif.channel) {
                                                     "EMERGENCY" -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                                    "CERTIFICATES" -> StatusAvailable.copy(alpha = 0.14f)
+                                                    "CERTIFICATES" -> statusAvailableColor().copy(alpha = 0.14f)
                                                     else -> MaterialTheme.colorScheme.primaryContainer
                                                 }
                                             ) {
@@ -546,7 +546,7 @@ fun NotificationCenterScreen(
                                                             contentDescription = null,
                                                             tint = when (notif.channel) {
                                                                 "EMERGENCY" -> MaterialTheme.colorScheme.primary
-                                                                "CERTIFICATES" -> StatusAvailable
+                                                                "CERTIFICATES" -> statusAvailableColor()
                                                                 else -> MaterialTheme.colorScheme.primary
                                                             },
                                                             modifier = Modifier.size(20.dp)
@@ -850,7 +850,7 @@ fun SettingScreen(
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        SettingsIconBadge(Icons.Default.MyLocation, tint = StatusAvailable)
+                        SettingsIconBadge(Icons.Default.MyLocation, tint = statusAvailableColor())
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Live GPS Location Sharing", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
@@ -1348,7 +1348,7 @@ fun SettingScreen(
                         )
 
                         healthPingStatus?.let {
-                            Text(text = it, style = MaterialTheme.typography.bodySmall, color = StatusAvailable, fontWeight = FontWeight.Bold)
+                            Text(text = it, style = MaterialTheme.typography.bodySmall, color = statusAvailableColor(), fontWeight = FontWeight.Bold)
                         }
 
                         OutlinedButton(
@@ -1557,7 +1557,7 @@ fun HealthScreen(
 }
 
 @Composable
-fun EligibilityBullet(text: String, tint: Color = StatusAvailable) {
+fun EligibilityBullet(text: String, tint: Color = statusAvailableColor()) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1878,14 +1878,14 @@ fun AboutScreen(
                     SecondaryRowDivider()
                     AboutInfoRow(
                         icon = Icons.Default.NotificationsActive,
-                        tint = StatusBusy,
+                        tint = statusBusyColor(),
                         label = "Push & Alert Engine",
                         value = "Multi-Channel Firebase Cloud Messaging (FCM)"
                     )
                     SecondaryRowDivider()
                     AboutInfoRow(
                         icon = Icons.Default.VerifiedUser,
-                        tint = StatusAvailable,
+                        tint = statusAvailableColor(),
                         label = "Donation Verification",
                         value = "500m Geofence Lock, 2FA Desk PIN & QR Certificates"
                     )

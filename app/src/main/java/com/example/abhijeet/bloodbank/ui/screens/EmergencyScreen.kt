@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.example.abhijeet.bloodbank.data.model.*
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
 import com.example.abhijeet.bloodbank.ui.components.ShimmerEmergencyRow
-import com.example.abhijeet.bloodbank.ui.theme.StatusAvailable
+import com.example.abhijeet.bloodbank.ui.theme.statusAvailableColor
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -192,7 +192,7 @@ fun EmergencyScreen(
                     },
                     actions = {
                         IconButton(onClick = { handleBatchAction(resolve = true) }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Outlined.CheckCircle, contentDescription = "Mark fulfilled", tint = StatusAvailable)
+                            Icon(Icons.Outlined.CheckCircle, contentDescription = "Mark fulfilled", tint = statusAvailableColor())
                         }
                         IconButton(onClick = { handleBatchAction(resolve = false) }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Outlined.Cancel, contentDescription = "Cancel broadcasts", tint = MaterialTheme.colorScheme.error)
@@ -391,11 +391,11 @@ fun EmergencyScreen(
                                         val direction = dismissState.dismissDirection
                                         val isStartToEnd = direction == SwipeToDismissBoxValue.StartToEnd
                                         val bgColor = when (direction) {
-                                            SwipeToDismissBoxValue.StartToEnd -> StatusAvailable.copy(alpha = 0.18f)
+                                            SwipeToDismissBoxValue.StartToEnd -> statusAvailableColor().copy(alpha = 0.18f)
                                             SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.errorContainer
                                             SwipeToDismissBoxValue.Settled -> Color.Transparent
                                         }
-                                        val tint = if (isStartToEnd) StatusAvailable else MaterialTheme.colorScheme.onErrorContainer
+                                        val tint = if (isStartToEnd) statusAvailableColor() else MaterialTheme.colorScheme.onErrorContainer
                                         val icon = if (isStartToEnd) Icons.Outlined.CheckCircle else Icons.Outlined.Cancel
                                         val actionText = if (isStartToEnd) "Fulfill" else "Cancel"
                                         val iconScale by animateFloatAsState(

@@ -272,7 +272,7 @@ fun CoordinatorVerificationScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = StatusAvailable,
+                                    color = statusAvailableColor(),
                                     modifier = Modifier.size(8.dp)
                                 ) {}
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -429,7 +429,7 @@ fun CoordinatorVerificationScreen(
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = StatusAvailable,
+                                            color = statusAvailableColor(),
                                             modifier = Modifier.size(38.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
@@ -450,13 +450,13 @@ fun CoordinatorVerificationScreen(
                                         if (h.certificateId.isNotBlank()) {
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
-                                                color = StatusAvailable.copy(alpha = 0.14f)
+                                                color = statusAvailableColor().copy(alpha = 0.14f)
                                             ) {
                                                 Text(
                                                     text = h.certificateId.takeLast(6),
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = StatusAvailable,
+                                                    color = statusAvailableColor(),
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                 )
                                             }
@@ -604,7 +604,7 @@ fun CoordinatorVerificationScreen(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .clip(shape)
-                                    .background(if (direction == SwipeToDismissBoxValue.StartToEnd) StatusAvailable.copy(alpha = 0.16f) else Color.Transparent)
+                                    .background(if (direction == SwipeToDismissBoxValue.StartToEnd) statusAvailableColor().copy(alpha = 0.16f) else Color.Transparent)
                                     .padding(horizontal = 20.dp),
                                 contentAlignment = Alignment.CenterStart
                             ) {
@@ -614,8 +614,8 @@ fun CoordinatorVerificationScreen(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         modifier = Modifier.scale(iconScale)
                                     ) {
-                                        Icon(Icons.Outlined.VerifiedUser, contentDescription = null, tint = StatusAvailable, modifier = Modifier.size(20.dp))
-                                        Text("Verify", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = StatusAvailable)
+                                        Icon(Icons.Outlined.VerifiedUser, contentDescription = null, tint = statusAvailableColor(), modifier = Modifier.size(20.dp))
+                                        Text("Verify", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = statusAvailableColor())
                                     }
                                 }
                             }
@@ -747,7 +747,7 @@ fun CoordinatorVerificationScreen(
                                 }
                                 Button(
                                     onClick = { selectedItemForVerification = item },
-                                    colors = ButtonDefaults.buttonColors(containerColor = StatusAvailable),
+                                    colors = ButtonDefaults.buttonColors(containerColor = statusAvailableColor()),
                                     shape = RoundedCornerShape(12.dp),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
                                     modifier = Modifier.height(30.dp)
@@ -825,7 +825,7 @@ fun VerificationActionDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.VerifiedUser, contentDescription = null, tint = StatusAvailable)
+                Icon(Icons.Outlined.VerifiedUser, contentDescription = null, tint = statusAvailableColor())
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Certify Blood Donation", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
@@ -954,7 +954,7 @@ fun VerificationActionDialog(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = StatusAvailable, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = statusAvailableColor(), contentColor = Color.White),
                     enabled = !isSubmitting,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1.4f).height(50.dp)

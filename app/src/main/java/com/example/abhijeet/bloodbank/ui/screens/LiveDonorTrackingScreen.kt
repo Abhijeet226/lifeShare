@@ -34,7 +34,7 @@ import com.example.abhijeet.bloodbank.data.model.EmergencyTrackingResponse
 import com.example.abhijeet.bloodbank.data.model.NetworkResult
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
 import com.example.abhijeet.bloodbank.data.service.DonorLocationBroadcasterService
-import com.example.abhijeet.bloodbank.ui.theme.StatusAvailable
+import com.example.abhijeet.bloodbank.ui.theme.statusAvailableColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.osmdroid.config.Configuration
@@ -284,7 +284,7 @@ fun LiveDonorTrackingScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Surface(
                                 shape = androidx.compose.foundation.shape.CircleShape,
-                                color = StatusAvailable,
+                                color = statusAvailableColor(),
                                 modifier = Modifier.size(6.dp)
                             ) {}
                             Spacer(modifier = Modifier.width(5.dp))
@@ -647,7 +647,7 @@ fun LiveDonorTrackingScreen(
                                 modifier = Modifier.weight(1f).height(46.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = StatusAvailable)
+                                colors = ButtonDefaults.buttonColors(containerColor = statusAvailableColor())
                             ) {
                                 Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))

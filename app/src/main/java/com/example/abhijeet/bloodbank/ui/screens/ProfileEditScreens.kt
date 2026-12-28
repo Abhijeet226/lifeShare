@@ -35,7 +35,7 @@ import com.example.abhijeet.bloodbank.data.model.UserProfile
 import com.example.abhijeet.bloodbank.data.repository.ApiRepository
 import com.example.abhijeet.bloodbank.data.repository.DataManager
 import com.example.abhijeet.bloodbank.ui.components.tonalTextFieldColors
-import com.example.abhijeet.bloodbank.ui.theme.StatusAvailable
+import com.example.abhijeet.bloodbank.ui.theme.statusAvailableColor
 import com.example.abhijeet.bloodbank.ui.theme.heroBlushBorderColor
 import com.example.abhijeet.bloodbank.ui.theme.heroBlushContainerColor
 import kotlinx.coroutines.launch
@@ -451,12 +451,12 @@ fun UpdatePasswordScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    color = StatusAvailable.copy(alpha = 0.15f)
+                    color = statusAvailableColor().copy(alpha = 0.15f)
                 ) {
                     Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = StatusAvailable)
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = statusAvailableColor())
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = it, color = StatusAvailable, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                        Text(text = it, color = statusAvailableColor(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -509,14 +509,14 @@ fun UpdatePasswordScreen(
                         Icon(
                             if (passwordLengthOk) Icons.Default.CheckCircle else Icons.Default.Cancel,
                             contentDescription = null,
-                            tint = if (passwordLengthOk) StatusAvailable else MaterialTheme.colorScheme.error,
+                            tint = if (passwordLengthOk) statusAvailableColor() else MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (passwordLengthOk) "At least 6 characters" else "Must be at least 6 characters",
                             fontSize = 12.sp,
-                            color = if (passwordLengthOk) StatusAvailable else MaterialTheme.colorScheme.error
+                            color = if (passwordLengthOk) statusAvailableColor() else MaterialTheme.colorScheme.error
                         )
                     }
 
@@ -525,14 +525,14 @@ fun UpdatePasswordScreen(
                             Icon(
                                 if (passwordsMatch) Icons.Default.CheckCircle else Icons.Default.Cancel,
                                 contentDescription = null,
-                                tint = if (passwordsMatch) StatusAvailable else MaterialTheme.colorScheme.error,
+                                tint = if (passwordsMatch) statusAvailableColor() else MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = if (passwordsMatch) "Passwords match" else "Passwords do not match",
                                 fontSize = 12.sp,
-                                color = if (passwordsMatch) StatusAvailable else MaterialTheme.colorScheme.error
+                                color = if (passwordsMatch) statusAvailableColor() else MaterialTheme.colorScheme.error
                             )
                         }
                     }

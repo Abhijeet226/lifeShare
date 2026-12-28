@@ -337,14 +337,14 @@ fun ProfileScreen(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = if (isAvailable && !isUnderCooldown) StatusAvailable.copy(alpha = 0.12f) else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                            color = if (isAvailable && !isUnderCooldown) statusAvailableColor().copy(alpha = 0.12f) else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
                             modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     if (isAvailable && !isUnderCooldown) Icons.Default.VolunteerActivism else Icons.Default.Block,
                                     contentDescription = null,
-                                    tint = if (isAvailable && !isUnderCooldown) StatusAvailable else MaterialTheme.colorScheme.error,
+                                    tint = if (isAvailable && !isUnderCooldown) statusAvailableColor() else MaterialTheme.colorScheme.error,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -410,7 +410,7 @@ fun ProfileScreen(
                             Icon(
                                 if (isUnderCooldown) Icons.Default.HourglassTop else Icons.Default.CheckCircle,
                                 contentDescription = null,
-                                tint = if (isUnderCooldown) StatusBusy else StatusAvailable,
+                                tint = if (isUnderCooldown) statusBusyColor() else statusAvailableColor(),
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -418,18 +418,18 @@ fun ProfileScreen(
                                 text = if (isUnderCooldown) "90-Day Cooldown Active" else "Eligible to Donate",
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleSmall,
-                                color = if (isUnderCooldown) StatusBusy else StatusAvailable
+                                color = if (isUnderCooldown) statusBusyColor() else statusAvailableColor()
                             )
                         }
 
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (isUnderCooldown) StatusBusy.copy(alpha = 0.14f) else StatusAvailable.copy(alpha = 0.14f)
+                            color = if (isUnderCooldown) statusBusyColor().copy(alpha = 0.14f) else statusAvailableColor().copy(alpha = 0.14f)
                         ) {
                             Text(
                                 text = if (isUnderCooldown) "$daysRemaining Days Left" else "Ready",
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                color = if (isUnderCooldown) StatusBusy else StatusAvailable,
+                                color = if (isUnderCooldown) statusBusyColor() else statusAvailableColor(),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp,
                                 maxLines = 1,
@@ -441,7 +441,7 @@ fun ProfileScreen(
                     LinearProgressIndicator(
                         progress = { cooldownProgress },
                         modifier = Modifier.fillMaxWidth().height(6.dp),
-                        color = if (isUnderCooldown) StatusBusy else StatusAvailable,
+                        color = if (isUnderCooldown) statusBusyColor() else statusAvailableColor(),
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
                     )
@@ -1140,7 +1140,7 @@ fun BloodBanksDirectoryDialog(onDismiss: () -> Unit) {
                                                 },
                                                 modifier = Modifier.size(40.dp)
                                             ) {
-                                                Icon(Icons.Outlined.Call, contentDescription = "Call", tint = StatusAvailable, modifier = Modifier.size(20.dp))
+                                                Icon(Icons.Outlined.Call, contentDescription = "Call", tint = statusAvailableColor(), modifier = Modifier.size(20.dp))
                                             }
                                         }
                                         IconButton(

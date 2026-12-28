@@ -213,7 +213,7 @@ fun SplashScreen(
             Surface(
                 modifier = Modifier.size(8.dp),
                 shape = CircleShape,
-                color = StatusAvailable
+                color = statusAvailableColor()
             ) {}
             Spacer(modifier = Modifier.width(8.dp))
             Text(
@@ -1088,7 +1088,7 @@ fun SignUpScreen(
                                         Icon(
                                             Icons.Rounded.CheckCircle,
                                             contentDescription = "Matched",
-                                            tint = StatusAvailable
+                                            tint = statusAvailableColor()
                                         )
                                     } else {
                                         Icon(
@@ -1152,7 +1152,7 @@ fun SignUpScreen(
                             Icon(
                                 Icons.Outlined.Shield,
                                 contentDescription = null,
-                                tint = StatusAvailable,
+                                tint = statusAvailableColor(),
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -1654,7 +1654,7 @@ fun ForgotPasswordScreen(
                                             Icon(
                                                 Icons.Rounded.CheckCircle,
                                                 contentDescription = "Matched",
-                                                tint = StatusAvailable
+                                                tint = statusAvailableColor()
                                             )
                                         } else {
                                             Icon(
@@ -1683,13 +1683,13 @@ fun ForgotPasswordScreen(
                             Surface(
                                 modifier = Modifier.size(64.dp),
                                 shape = CircleShape,
-                                color = StatusAvailable.copy(alpha = 0.14f)
+                                color = statusAvailableColor().copy(alpha = 0.14f)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         Icons.Rounded.CheckCircle,
                                         contentDescription = null,
-                                        tint = StatusAvailable,
+                                        tint = statusAvailableColor(),
                                         modifier = Modifier.size(36.dp)
                                     )
                                 }

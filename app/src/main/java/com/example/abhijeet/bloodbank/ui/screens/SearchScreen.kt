@@ -335,7 +335,7 @@ fun SearchScreen() {
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .clip(shape)
-                                        .background(if (direction == SwipeToDismissBoxValue.StartToEnd) StatusAvailable.copy(alpha = 0.16f) else Color.Transparent)
+                                        .background(if (direction == SwipeToDismissBoxValue.StartToEnd) statusAvailableColor().copy(alpha = 0.16f) else Color.Transparent)
                                         .padding(horizontal = 20.dp),
                                     contentAlignment = Alignment.CenterStart
                                 ) {
@@ -345,8 +345,8 @@ fun SearchScreen() {
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             modifier = Modifier.scale(iconScale)
                                         ) {
-                                            Icon(Icons.Outlined.Call, contentDescription = null, tint = StatusAvailable, modifier = Modifier.size(20.dp))
-                                            Text("Call", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = StatusAvailable)
+                                            Icon(Icons.Outlined.Call, contentDescription = null, tint = statusAvailableColor(), modifier = Modifier.size(20.dp))
+                                            Text("Call", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = statusAvailableColor())
                                         }
                                     }
                                 }
@@ -390,7 +390,7 @@ fun SearchScreen() {
                                         )
                                         if (donor.isVerified) {
                                             Spacer(modifier = Modifier.width(4.dp))
-                                            Icon(Icons.Default.Verified, contentDescription = "Verified", tint = StatusAvailable, modifier = Modifier.size(15.dp))
+                                            Icon(Icons.Default.Verified, contentDescription = "Verified", tint = statusAvailableColor(), modifier = Modifier.size(15.dp))
                                         }
                                     }
                                     val metaParts = buildList {
@@ -423,7 +423,7 @@ fun SearchScreen() {
                                             } catch (_: Exception) {}
                                         }
                                     ) {
-                                        Icon(Icons.Outlined.Call, contentDescription = "Call Donor", tint = StatusAvailable, modifier = Modifier.size(20.dp))
+                                        Icon(Icons.Outlined.Call, contentDescription = "Call Donor", tint = statusAvailableColor(), modifier = Modifier.size(20.dp))
                                     }
                                 }
                             }

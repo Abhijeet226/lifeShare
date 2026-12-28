@@ -241,7 +241,7 @@ fun AdminDashboardScreen(
                         },
                         actions = {
                             IconButton(onClick = { handleAdminBatchEmergencies(resolve = true) }, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.Outlined.CheckCircle, contentDescription = "Batch fulfill", tint = StatusAvailable)
+                                Icon(Icons.Outlined.CheckCircle, contentDescription = "Batch fulfill", tint = statusAvailableColor())
                             }
                             IconButton(onClick = { handleAdminBatchEmergencies(resolve = false) }, modifier = Modifier.size(48.dp)) {
                                 Icon(Icons.Outlined.Cancel, contentDescription = "Batch cancel", tint = MaterialTheme.colorScheme.error)
@@ -524,13 +524,13 @@ fun AdminDashboardScreen(
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Icon(Icons.Default.LocalHospital, contentDescription = null, tint = StatusBusy, modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Default.LocalHospital, contentDescription = null, tint = statusBusyColor(), modifier = Modifier.size(18.dp))
                                                 Spacer(modifier = Modifier.width(6.dp))
                                                 Text(
                                                     text = "$unverifiedHospitals Unverified",
                                                     style = MaterialTheme.typography.labelLarge,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = StatusBusy,
+                                                    color = statusBusyColor(),
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
@@ -582,7 +582,7 @@ fun AdminDashboardScreen(
                                     value = "${stats.verifiedDonations}",
                                     subtitle = "Completed Donations",
                                     icon = Icons.Default.Verified,
-                                    tint = StatusAvailable
+                                    tint = statusAvailableColor()
                                 )
                             }
                         }
@@ -603,7 +603,7 @@ fun AdminDashboardScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text("Fulfillment Rate", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("${stats.fulfillmentRate}%", fontWeight = FontWeight.Bold, color = StatusAvailable)
+                                        Text("${stats.fulfillmentRate}%", fontWeight = FontWeight.Bold, color = statusAvailableColor())
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Row(
@@ -681,7 +681,7 @@ fun AdminDashboardScreen(
                                 val isSelected = em.id in selectedEmergencyIds
                                 val shape = segmentedListShape(index, filteredEmergencies.size)
                                 val statusColor = when (statusUpper) {
-                                    "FULFILLED", "COMPLETED" -> StatusAvailable
+                                    "FULFILLED", "COMPLETED" -> statusAvailableColor()
                                     "ACCEPTED", "RESPONDED" -> MaterialTheme.colorScheme.primary
                                     "CANCELLED" -> MaterialTheme.colorScheme.error
                                     else -> MaterialTheme.colorScheme.primary
@@ -712,11 +712,11 @@ fun AdminDashboardScreen(
                                         val direction = dismissState.dismissDirection
                                         val isStartToEnd = direction == SwipeToDismissBoxValue.StartToEnd
                                         val bgColor = when (direction) {
-                                            SwipeToDismissBoxValue.StartToEnd -> StatusAvailable.copy(alpha = 0.18f)
+                                            SwipeToDismissBoxValue.StartToEnd -> statusAvailableColor().copy(alpha = 0.18f)
                                             SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.errorContainer
                                             SwipeToDismissBoxValue.Settled -> Color.Transparent
                                         }
-                                        val tint = if (isStartToEnd) StatusAvailable else MaterialTheme.colorScheme.onErrorContainer
+                                        val tint = if (isStartToEnd) statusAvailableColor() else MaterialTheme.colorScheme.onErrorContainer
                                         val icon = if (isStartToEnd) Icons.Outlined.CheckCircle else Icons.Outlined.Cancel
                                         val label = if (isStartToEnd) "Fulfill" else "Cancel"
                                         val iconScale by animateFloatAsState(
@@ -940,11 +940,11 @@ fun AdminDashboardScreen(
                                         val direction = userDismiss.dismissDirection
                                         val isStartToEnd = direction == SwipeToDismissBoxValue.StartToEnd
                                         val bgColor = when (direction) {
-                                            SwipeToDismissBoxValue.StartToEnd -> StatusAvailable.copy(alpha = 0.18f)
+                                            SwipeToDismissBoxValue.StartToEnd -> statusAvailableColor().copy(alpha = 0.18f)
                                             SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.errorContainer
                                             SwipeToDismissBoxValue.Settled -> Color.Transparent
                                         }
-                                        val tint = if (isStartToEnd) StatusAvailable else MaterialTheme.colorScheme.onErrorContainer
+                                        val tint = if (isStartToEnd) statusAvailableColor() else MaterialTheme.colorScheme.onErrorContainer
                                         val icon = if (isStartToEnd) Icons.Outlined.CheckCircle else Icons.Outlined.Block
                                         val label = if (isStartToEnd) "Reactivate" else "Suspend"
                                         val iconScale by animateFloatAsState(
@@ -1044,7 +1044,7 @@ fun AdminDashboardScreen(
                                                         modifier = Modifier
                                                             .size(6.dp)
                                                             .clip(CircleShape)
-                                                            .background(StatusAvailable)
+                                                            .background(statusAvailableColor())
                                                     )
                                                 }
                                             }
@@ -1144,7 +1144,7 @@ fun AdminDashboardScreen(
                                                 }
                                             } else if (h.verified) {
                                                 Spacer(modifier = Modifier.width(6.dp))
-                                                Icon(Icons.Default.Verified, contentDescription = "Verified", tint = StatusAvailable, modifier = Modifier.size(16.dp))
+                                                Icon(Icons.Default.Verified, contentDescription = "Verified", tint = statusAvailableColor(), modifier = Modifier.size(16.dp))
                                             }
                                         }
                                     }
@@ -1191,7 +1191,7 @@ fun AdminDashboardScreen(
                                                     },
                                                     modifier = Modifier.size(34.dp)
                                                 ) {
-                                                    Icon(Icons.Outlined.RestoreFromTrash, contentDescription = "Restore hospital", tint = StatusAvailable, modifier = Modifier.size(17.dp))
+                                                    Icon(Icons.Outlined.RestoreFromTrash, contentDescription = "Restore hospital", tint = statusAvailableColor(), modifier = Modifier.size(17.dp))
                                                 }
                                             } else {
                                                 IconButton(
@@ -2064,14 +2064,14 @@ fun ManageUserDialog(
                 }
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (isSuspended) MaterialTheme.colorScheme.errorContainer else StatusAvailable.copy(alpha = 0.14f)
+                    color = if (isSuspended) MaterialTheme.colorScheme.errorContainer else statusAvailableColor().copy(alpha = 0.14f)
                 ) {
                     Text(
                         text = if (isSuspended) "Suspended" else "Active",
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = if (isSuspended) MaterialTheme.colorScheme.error else StatusAvailable
+                        color = if (isSuspended) MaterialTheme.colorScheme.error else statusAvailableColor()
                     )
                 }
             }
@@ -2178,8 +2178,8 @@ fun ManageUserDialog(
                         }
                     },
                     colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = if (isSuspended) StatusAvailable.copy(alpha = 0.14f) else MaterialTheme.colorScheme.errorContainer,
-                        contentColor = if (isSuspended) StatusAvailable else MaterialTheme.colorScheme.onErrorContainer
+                        containerColor = if (isSuspended) statusAvailableColor().copy(alpha = 0.14f) else MaterialTheme.colorScheme.errorContainer,
+                        contentColor = if (isSuspended) statusAvailableColor() else MaterialTheme.colorScheme.onErrorContainer
                     ),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f).height(50.dp)

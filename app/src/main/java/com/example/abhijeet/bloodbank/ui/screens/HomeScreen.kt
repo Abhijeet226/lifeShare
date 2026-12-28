@@ -305,11 +305,11 @@ fun HomeScreen(
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = StatusAvailable.copy(alpha = 0.12f),
+                                    color = statusAvailableColor().copy(alpha = 0.12f),
                                     modifier = Modifier.size(40.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.People, contentDescription = null, tint = StatusAvailable, modifier = Modifier.size(20.dp))
+                                        Icon(Icons.Default.People, contentDescription = null, tint = statusAvailableColor(), modifier = Modifier.size(20.dp))
                                     }
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
@@ -321,7 +321,7 @@ fun HomeScreen(
                                             fontSize = 17.sp,
                                             fontFeatureSettings = "tnum"
                                         ),
-                                        color = StatusAvailable
+                                        color = statusAvailableColor()
                                     )
                                     Text(
                                         text = "Active Donors",
@@ -401,11 +401,11 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isEligible) StatusAvailable.copy(alpha = 0.08f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                            containerColor = if (isEligible) statusAvailableColor().copy(alpha = 0.08f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
                         ),
                         border = androidx.compose.foundation.BorderStroke(
                             1.dp,
-                            if (isEligible) StatusAvailable.copy(alpha = 0.25f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                            if (isEligible) statusAvailableColor().copy(alpha = 0.25f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
                         )
                     ) {
                         Row(
@@ -418,14 +418,14 @@ fun HomeScreen(
                                 CircularProgressIndicator(
                                     progress = { progress },
                                     modifier = Modifier.size(52.dp),
-                                    color = if (isEligible) StatusAvailable else MaterialTheme.colorScheme.primary,
-                                    trackColor = (if (isEligible) StatusAvailable else MaterialTheme.colorScheme.primary).copy(alpha = 0.15f),
+                                    color = if (isEligible) statusAvailableColor() else MaterialTheme.colorScheme.primary,
+                                    trackColor = (if (isEligible) statusAvailableColor() else MaterialTheme.colorScheme.primary).copy(alpha = 0.15f),
                                     strokeWidth = 5.dp
                                 )
                                 Icon(
                                     if (isEligible) Icons.Default.Favorite else Icons.Default.HourglassTop,
                                     contentDescription = null,
-                                    tint = if (isEligible) StatusAvailable else MaterialTheme.colorScheme.primary,
+                                    tint = if (isEligible) statusAvailableColor() else MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -437,7 +437,7 @@ fun HomeScreen(
                                     text = if (isEligible) "Medically Eligible to Donate" else "90-Day Donation Cooldown",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
-                                    color = if (isEligible) StatusAvailable else MaterialTheme.colorScheme.primary
+                                    color = if (isEligible) statusAvailableColor() else MaterialTheme.colorScheme.primary
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
@@ -556,12 +556,12 @@ fun HomeScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = if (camp.isUserRsvped) StatusAvailable.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh
+                                        color = if (camp.isUserRsvped) statusAvailableColor().copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh
                                     ) {
                                         Text(
                                             text = if (camp.isUserRsvped) "Attending" else "${camp.rsvpCount} Going",
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                            color = if (camp.isUserRsvped) StatusAvailable else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = if (camp.isUserRsvped) statusAvailableColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 11.sp,
                                             maxLines = 1,
@@ -890,14 +890,14 @@ fun HomeScreen(
                                     ) {
                                         Surface(
                                             shape = CircleShape,
-                                            color = StatusAvailable.copy(alpha = 0.14f),
+                                            color = statusAvailableColor().copy(alpha = 0.14f),
                                             modifier = Modifier.size(34.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Icon(
                                                     Icons.Outlined.Bloodtype,
                                                     contentDescription = null,
-                                                    tint = StatusAvailable,
+                                                    tint = statusAvailableColor(),
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                             }
@@ -920,13 +920,13 @@ fun HomeScreen(
                                                     receiveGroups.take(4).forEach { bg ->
                                                         Surface(
                                                             shape = RoundedCornerShape(8.dp),
-                                                            color = StatusAvailable.copy(alpha = 0.14f)
+                                                            color = statusAvailableColor().copy(alpha = 0.14f)
                                                         ) {
                                                             Text(
                                                                 text = bg,
                                                                 style = MaterialTheme.typography.labelMedium,
                                                                 fontWeight = FontWeight.Bold,
-                                                                color = StatusAvailable,
+                                                                color = statusAvailableColor(),
                                                                 maxLines = 1,
                                                                 softWrap = false,
                                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -944,13 +944,13 @@ fun HomeScreen(
                                                         receiveGroups.drop(4).forEach { bg ->
                                                             Surface(
                                                                 shape = RoundedCornerShape(8.dp),
-                                                                color = StatusAvailable.copy(alpha = 0.14f)
+                                                                color = statusAvailableColor().copy(alpha = 0.14f)
                                                             ) {
                                                                 Text(
                                                                     text = bg,
                                                                     style = MaterialTheme.typography.labelMedium,
                                                                     fontWeight = FontWeight.Bold,
-                                                                    color = StatusAvailable,
+                                                                    color = statusAvailableColor(),
                                                                     maxLines = 1,
                                                                     softWrap = false,
                                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)

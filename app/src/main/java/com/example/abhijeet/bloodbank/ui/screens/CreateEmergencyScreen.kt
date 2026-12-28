@@ -34,7 +34,7 @@ import com.example.abhijeet.bloodbank.data.repository.DataManager
 import com.example.abhijeet.bloodbank.data.repository.LocationHelper
 import androidx.compose.foundation.BorderStroke
 import com.example.abhijeet.bloodbank.ui.components.tonalTextFieldColors
-import com.example.abhijeet.bloodbank.ui.theme.StatusAvailable
+import com.example.abhijeet.bloodbank.ui.theme.statusAvailableColor
 import com.example.abhijeet.bloodbank.ui.theme.heroBlushBorderColor
 import com.example.abhijeet.bloodbank.ui.theme.heroBlushContainerColor
 import kotlinx.coroutines.launch
@@ -359,14 +359,14 @@ fun CreateEmergencyScreen(
                     if (currentHospital != null) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = StatusAvailable.copy(alpha = 0.14f),
+                            color = statusAvailableColor().copy(alpha = 0.14f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = StatusAvailable)
+                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = statusAvailableColor())
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(currentHospital.name, fontWeight = FontWeight.Bold, color = StatusAvailable)
+                                    Text(currentHospital.name, fontWeight = FontWeight.Bold, color = statusAvailableColor())
                                     Text(hospitalAddress, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 TextButton(onClick = {
@@ -434,7 +434,7 @@ fun CreateEmergencyScreen(
                         Icon(
                             if (gpsLocked) Icons.Default.GpsFixed else Icons.Default.GpsNotFixed,
                             contentDescription = null,
-                            tint = if (gpsLocked) StatusAvailable else MaterialTheme.colorScheme.outline,
+                            tint = if (gpsLocked) statusAvailableColor() else MaterialTheme.colorScheme.outline,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))

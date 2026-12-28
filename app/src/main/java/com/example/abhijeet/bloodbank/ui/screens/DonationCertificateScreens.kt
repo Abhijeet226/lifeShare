@@ -181,7 +181,7 @@ fun DonationHistoryScreen(
                                     Text("Units Given", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("~$livesHelped", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = StatusAvailable)
+                                    Text("~$livesHelped", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = statusAvailableColor())
                                     Text("Lives Helped", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -230,7 +230,7 @@ fun DonationHistoryScreen(
                                     Text(
                                         text = "${item.unitsDonated} ${if (item.unitsDonated == 1) "unit" else "units"} donated • Certified",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = StatusAvailable,
+                                        color = statusAvailableColor(),
                                         fontWeight = FontWeight.Medium
                                     )
                                     val certIdText = item.certificateId.ifBlank { item.id }
@@ -242,7 +242,7 @@ fun DonationHistoryScreen(
                                         )
                                     }
                                 }
-                                Icon(Icons.Default.Verified, contentDescription = "Verified", tint = StatusAvailable, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.Verified, contentDescription = "Verified", tint = statusAvailableColor(), modifier = Modifier.size(20.dp))
                             }
                         }
                     }
