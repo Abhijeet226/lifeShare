@@ -32,58 +32,56 @@ object NotificationHelper {
     private const val KEY_SEEN_SOS_IDS = "seen_sos_ids"
 
     fun createNotificationChannels(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
 
-            // 1. Emergency Channel (Max Priority with Custom Vibration & Red LED)
-            val emergencyChannel = NotificationChannel(
-                CHANNEL_EMERGENCY_ID,
-                CHANNEL_EMERGENCY_NAME,
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Instant urgent blood need alerts matching your blood group and region"
-                enableLights(true)
-                lightColor = Color.RED
-                enableVibration(true)
-                vibrationPattern = longArrayOf(0, 500, 200, 500, 200, 500)
-            }
-            manager.createNotificationChannel(emergencyChannel)
-
-            // 2. Chat Coordination Channel
-            val chatChannel = NotificationChannel(
-                CHANNEL_CHAT_ID,
-                CHANNEL_CHAT_NAME,
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Direct messages and ETA updates between voluntary donors and hospital coordinators"
-                enableLights(true)
-                lightColor = Color.BLUE
-                enableVibration(true)
-            }
-            manager.createNotificationChannel(chatChannel)
-
-            // 3. Certificates & Milestones Channel
-            val certChannel = NotificationChannel(
-                CHANNEL_CERTIFICATES_ID,
-                CHANNEL_CERTIFICATES_NAME,
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = "Verified blood donation certificates, Karma awards, and cooldown expiration alerts"
-                enableLights(true)
-                lightColor = Color.GREEN
-            }
-            manager.createNotificationChannel(certChannel)
-
-            // 4. Blood Drives & General Updates Channel
-            val generalChannel = NotificationChannel(
-                CHANNEL_GENERAL_ID,
-                CHANNEL_GENERAL_NAME,
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = "LifeShare voluntary donation camp announcements and health updates"
-            }
-            manager.createNotificationChannel(generalChannel)
+        // 1. Emergency Channel (Max Priority with Custom Vibration & Red LED)
+        val emergencyChannel = NotificationChannel(
+            CHANNEL_EMERGENCY_ID,
+            CHANNEL_EMERGENCY_NAME,
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Instant urgent blood need alerts matching your blood group and region"
+            enableLights(true)
+            lightColor = Color.RED
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 500, 200, 500, 200, 500)
         }
+        manager.createNotificationChannel(emergencyChannel)
+
+        // 2. Chat Coordination Channel
+        val chatChannel = NotificationChannel(
+            CHANNEL_CHAT_ID,
+            CHANNEL_CHAT_NAME,
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Direct messages and ETA updates between voluntary donors and hospital coordinators"
+            enableLights(true)
+            lightColor = Color.BLUE
+            enableVibration(true)
+        }
+        manager.createNotificationChannel(chatChannel)
+
+        // 3. Certificates & Milestones Channel
+        val certChannel = NotificationChannel(
+            CHANNEL_CERTIFICATES_ID,
+            CHANNEL_CERTIFICATES_NAME,
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Verified blood donation certificates, Karma awards, and cooldown expiration alerts"
+            enableLights(true)
+            lightColor = Color.GREEN
+        }
+        manager.createNotificationChannel(certChannel)
+
+        // 4. Blood Drives & General Updates Channel
+        val generalChannel = NotificationChannel(
+            CHANNEL_GENERAL_ID,
+            CHANNEL_GENERAL_NAME,
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "LifeShare voluntary donation camp announcements and health updates"
+        }
+        manager.createNotificationChannel(generalChannel)
     }
 
     /**
