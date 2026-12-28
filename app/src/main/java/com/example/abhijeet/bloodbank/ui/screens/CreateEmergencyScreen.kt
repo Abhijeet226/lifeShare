@@ -534,11 +534,7 @@ fun CreateEmergencyScreen(
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable { urgency = u },
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (selected) heroBlushContainerColor() else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(
-                                    0.5.dp,
-                                    if (selected) heroBlushBorderColor() else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                                )
+                                color = if (selected) heroBlushContainerColor() else MaterialTheme.colorScheme.surface
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(

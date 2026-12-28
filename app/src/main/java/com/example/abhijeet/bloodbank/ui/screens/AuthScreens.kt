@@ -925,8 +925,20 @@ fun SignUpScreen(
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                        val displayDob = remember(dob) {
+                                            try {
+                                                val parts = dob.split("-")
+                                                if (parts.size == 3) {
+                                                    val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+                                                    val m = parts[1].toIntOrNull()?.minus(1) ?: -1
+                                                    if (m in 0..11) "${parts[2]} ${months[m]} ${parts[0]}" else dob
+                                                } else dob
+                                            } catch (_: Exception) {
+                                                dob
+                                            }
+                                        }
                                         Text(
-                                            text = dob,
+                                            text = displayDob,
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.Medium,
                                             color = MaterialTheme.colorScheme.onSurface
@@ -949,11 +961,7 @@ fun SignUpScreen(
                                         .clip(RoundedCornerShape(12.dp))
                                         .clickable { gender = g },
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (selected) heroBlushContainerColor() else MaterialTheme.colorScheme.surfaceContainerLow,
-                                    border = BorderStroke(
-                                        0.5.dp,
-                                        if (selected) heroBlushBorderColor() else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                                    )
+                                    color = if (selected) heroBlushContainerColor() else MaterialTheme.colorScheme.surfaceContainerLow
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
