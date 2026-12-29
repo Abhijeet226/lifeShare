@@ -234,8 +234,8 @@ fun CoordinatorVerificationScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { showOnboardDialog = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             ) {
                 Icon(Icons.Default.PersonAdd, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -260,8 +260,7 @@ fun CoordinatorVerificationScreen(
                         .padding(vertical = 8.dp),
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = heroBlushContainerColor()),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, heroBlushBorderColor())
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
@@ -298,7 +297,7 @@ fun CoordinatorVerificationScreen(
                         TextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            placeholder = { Text("Filter by PIN, donor name, or mobile...", fontSize = 13.sp) },
+                            placeholder = { Text("Search PIN, donor, or mobile", fontSize = 13.sp) },
                             leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                             trailingIcon = {
                                 if (searchQuery.isNotBlank()) {
@@ -645,7 +644,7 @@ fun CoordinatorVerificationScreen(
                                         modifier = Modifier.size(38.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Text(item.safeBloodGroup.ifBlank { "O+" }, fontWeight = FontWeight.ExtraBold, color = Color.White, fontSize = 13.sp)
+                                            Text(item.safeBloodGroup.ifBlank { "O+" }, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onPrimary, fontSize = 13.sp)
                                         }
                                     }
                                     Spacer(modifier = Modifier.width(10.dp))
@@ -658,7 +657,7 @@ fun CoordinatorVerificationScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = item.safePatientName.ifBlank { "Emergency Requirement" },
+                                            text = item.safePatientName.takeIf { it.isNotBlank() }?.let { "For: $it" } ?: "Emergency Requirement",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontSize = 11.sp,
@@ -678,7 +677,7 @@ fun CoordinatorVerificationScreen(
                                     Text(
                                         text = if (hasPin) "PIN: ${item.safeHandshakeCode}" else "DESK PASS",
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                        color = if (hasPin) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
+                                        color = if (hasPin) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 11.sp,
                                         maxLines = 1,
